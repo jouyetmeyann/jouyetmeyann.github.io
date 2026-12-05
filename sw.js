@@ -3,8 +3,8 @@
 // Les données d'étape restent dans le stockage local du téléphone ; /api n'est jamais mis en cache.
 const CACHE = "lmbv-app-v1";
 const SHELL = ["/", "/index.html", "/app.js", "/core.mjs", "/style.css", "/joueurs-seed.mjs", "/classements-data.mjs", "/classement-general.mjs",
-  "/louis-brackets.mjs", "/conducteur.mjs", "/plan-site.mjs", "/estime.mjs", "/stats-data.mjs", "/lmvb-logo.svg", "/colibri.svg", "/plan-site.webp",
-  "/manifest.webmanifest", "/favicon-32.png", "/apple-touch-icon.png", "/icon-192.png"];
+  "/louis-brackets.mjs", "/conducteur.mjs", "/plan-site.mjs", "/plan-site-img.mjs", "/estime.mjs", "/stats-data.mjs", "/lmvb-logo.svg", "/colibri.svg",
+  "/manifest.webmanifest"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: "reload" })).catch(() => {})))).then(() => self.skipWaiting()));
 });

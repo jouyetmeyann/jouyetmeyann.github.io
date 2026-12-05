@@ -1,5 +1,6 @@
+import { PLAN_WEBP } from "./plan-site-img.mjs";
 /** Plan de la Plage du Coin et pastilles cliquables des terrains. */
-export const DEFAULT_PLAN_SRC = "/plan-site.webp";
+export const DEFAULT_PLAN_SRC = PLAN_WEBP;
 
 /** Pourcentages sur le visuel (terrains 6-3-2-1, Sportive, 4-5 ; 7 optionnel à gauche de 6 ; mer en bas). */
 export const DEFAULT_HOTSPOTS = [
