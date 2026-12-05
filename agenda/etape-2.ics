@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//LMBV//Beach-volley Martinique//FR
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Étape 2 — Championnat de Martinique de Beach-Volley
+X-WR-TIMEZONE:America/Martinique
+BEGIN:VEVENT
+UID:lmbv-etape-2-2026@beach-volley-martinique.netlify.app
+DTSTAMP:20261202T161527Z
+DTSTART;VALUE=DATE:20261018
+DTEND;VALUE=DATE:20261019
+SUMMARY:Étape 2 — Championnat de Martinique de Beach-Volley
+LOCATION:Plage du Coin, Le Carbet
+DESCRIPTION:Championnat de Martinique de Beach-Volley 2026-2027. Plage du C
+ oin, Le Carbet.
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR
