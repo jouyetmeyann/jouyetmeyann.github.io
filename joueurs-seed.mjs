@@ -59,7 +59,7 @@ export const SEED_PLAYERS = [
   p("h-modeste-kevin", "Modeste", "Kevin", "M"),
   p("h-bod-cyril", "Bod", "Cyril", "M"),
   p("h-grienenberger-yoan", "Grienenberger", "Yoan", "M"),
-  p("h-colibo-luca", "Colibo", "Luca", "M"),
+  p("h-colibo-luca", "Colibeau", "Lucas", "M"),
 ];
 
 export function seedDatabase() {

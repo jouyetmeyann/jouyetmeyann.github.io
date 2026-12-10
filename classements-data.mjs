@@ -172,7 +172,7 @@ export const classements = [
       { rank: "9e-12e", p1: "ROCHER Léo-Paul", p2: "CHOUX Noah", cells: ["60"] },
       { rank: "9e-12e", p1: "AGAT Anthony", p2: "NÉRIS Mickaël", cells: ["60"] },
       { rank: "9e-12e", p1: "BINGUE Maël", p2: "BINGUE Ylann", cells: ["60"] },
-      { rank: "13e", p1: "GRIENENBERGER Yoan", p2: "COLIBO Luca", cells: ["45"] },
+      { rank: "13e", p1: "GRIENENBERGER Yoan", p2: "COLIBEAU Lucas", cells: ["45"] },
     ],
   },
 
@@ -253,7 +253,7 @@ export const classements = [
       { rank: "15e", p1: "CHRISTINE Aymeric", p2: "LEFAIVRE David", cells: ["0", "0", "90", "90"] },
       { rank: "15e", p1: "JOUYET Meyann", p2: "SIMOES Filipe", cells: ["90", "0", "0", "90"] },
       { rank: "17e", p1: "KOUSSOU Matthys", p2: "GRIENENBERGER Yoan", cells: ["0", "60", "22,5*", "82,5"] },
-      { rank: "18e", p1: "GRIENENBERGER Yoan", p2: "COLIBO Luca", cells: ["0", "0", "45", "45"] },
+      { rank: "18e", p1: "GRIENENBERGER Yoan", p2: "COLIBEAU Lucas", cells: ["0", "0", "45", "45"] },
     ],
   },
   {
