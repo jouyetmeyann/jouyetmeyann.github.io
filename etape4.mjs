@@ -39,17 +39,17 @@ export const BRACKET = [
   { id: "Petite finale", time: "16h", a: l(19), b: l(20), label: "Petite finale" },
 ];
 
-const num = (id) => String(id).replace(/^M/, "");
-function who(x) {
-  if (x.k === "p") return "Place " + x.n;
-  if (x.k === "g") return "Gagnant M" + x.n;
-  return "Perdant M" + x.n;
+function slot(x) {
+  if (x.k === "p") return `<span class="e4-slot p">Place ${x.n}</span>`;
+  if (x.k === "g") return `<span class="e4-slot g">Gagnant M${x.n}</span>`;
+  return `<span class="e4-slot l">Perdant M${x.n}</span>`;
 }
 
 function poolCard(esc, div, pool) {
   const teams = ETAPE4.pools[div][pool];
   const sh = ETAPE4.short[div][pool];
   const L = "ABCD";
+  const cls = pool === "B" ? "pb" : pool === "C" ? "pc" : "";
   const matches = ETAPE4.order.map(([a, b, r], i) => {
     const ia = L.indexOf(a), ib = L.indexOf(b), ir = L.indexOf(r);
     return `<div class="pm">
@@ -57,38 +57,52 @@ function poolCard(esc, div, pool) {
       <div class="pm-body"><span class="tn"><b>${a}</b> ${esc(sh[ia])}</span><span class="sets"><b class="score-read">–</b></span><span class="tn r">${esc(sh[ib])} <b>${b}</b></span></div>
     </div>`;
   }).join("");
-  return `<section class="card pool">
-    <div class="pool-head"><h2>Poule ${pool}</h2></div>
-    <ul class="list">${teams.map(([n, name], i) => `<li><span class="num-badge">${L[i]}</span><span class="grow">${esc(name)} <span class="muted small">· n° ${n}</span></span></li>`).join("")}</ul>
+  return `<section class="card pool e4-pool ${cls}">
+    <div class="pool-head"><h2>Poule ${pool}</h2><span class="muted small">4 équipes · 6 matchs</span></div>
+    <ul class="e4-teams">${teams.map(([n, name], i) => `<li><span class="num-badge">${L[i]}</span><span class="nm">${esc(name)}</span><span class="rk">n° ${n}</span></li>`).join("")}</ul>
     <h3>Ordre des matchs et arbitrage</h3>
     ${matches}
   </section>`;
 }
 
-function bracketTable(esc) {
-  const rows = BRACKET.map((m) => {
-    const name = m.label ? m.label + (m.id.startsWith("M") ? " " + m.id : "") : m.id;
-    return `<tr><td><b>${esc(m.time)}</b></td><td><b>${esc(name)}</b></td><td>${esc(who(m.a))}</td><td>${esc(who(m.b))}</td></tr>`;
-  }).join("");
-  return `<section class="card">
-    <h2>Tableau final, double élimination</h2>
-    <p class="muted small">Les places 1 à 12 viennent du classement à l'issue des poules. Les places 1 à 4 sont exemptées du premier tour. Gagnant M3 = gagnant du match M3, perdant M3 = perdant du match M3. Mêmes matchs et mêmes horaires pour les féminines et les masculins.</p>
-    <div class="tscroll"><table class="big">
-      <thead><tr><th>Heure</th><th>Match</th><th>Équipe A</th><th>Équipe B</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
+function bracketSection(esc) {
+  const groups = [];
+  BRACKET.forEach((m) => {
+    let g = groups[groups.length - 1];
+    if (!g || g.time !== m.time) { g = { time: m.time, list: [] }; groups.push(g); }
+    g.list.push(m);
+  });
+  const rows = groups.map((g) => `<div class="e4-row">
+      <div class="e4-time">${esc(g.time)}</div>
+      <div class="e4-cards">${g.list.map((m) => {
+        const fin = m.label === "Finale" || m.label === "Petite finale";
+        const cls = fin ? "fin" : (m.label ? "semi" : "");
+        const badge = fin ? m.label : m.id;
+        const extra = !fin && m.label ? m.label : "";
+        return `<div class="e4-match ${cls}"><div class="mh"><span class="mid">${esc(badge)}</span>${esc(extra)}</div>
+          <div class="vs">${slot(m.a)}${slot(m.b)}</div></div>`;
+      }).join("")}</div>
+    </div>`).join("");
+  return `<h2 class="e4-h">Tableau final</h2>
+  <section class="card">
+    <p>Double élimination à 12 équipes. Les places 1 à 12 viennent du classement à l'issue des poules. Les places 1 à 4 sont exemptées du premier tour (M1 à M4). Mêmes matchs et mêmes horaires pour les féminines et les masculins.</p>
+    <div class="e4-legend"><span class="e4-slot p">Place n : rang issu des poules</span><span class="e4-slot g">Gagnant Mx : vainqueur du match x</span><span class="e4-slot l">Perdant Mx : perdant du match x</span></div>
+    <div class="e4-rows">${rows}</div>
   </section>`;
 }
 
 /** Contenu de la page /etape-4 pour un tableau (F ou M). */
 export function renderEtape4Main(esc, div) {
   const pools = ["A", "B", "C"].map((k) => poolCard(esc, div, k)).join("");
-  return `<div class="card">
-    <h2>${esc(ETAPE4.title)} · ${div === "F" ? "Féminin" : "Masculin"}</h2>
-    <p>${esc(ETAPE4.dateLabel)}</p>
-    <p class="muted">${esc(ETAPE4.place)} · terrains ${esc(ETAPE4.courts[div])}</p>
-    <p class="muted small">Poules de 4 équipes, un set de 21 points. Victoire = 2 pts, défaite = 1 pt, forfait = 0. Égalité de points : ratio de points, puis confrontation directe. L'arbitre est une équipe de la même poule. Le numéro de chaque équipe est son rang fixé par l'organisation pour l'étape 4.</p>
+  const nom = div === "F" ? "Féminin" : "Masculin";
+  return `<div class="card e4-hero">
+    <span class="kicker">${esc(ETAPE4.dateLabel)}</span>
+    <h2>${esc(ETAPE4.title)} · ${nom}</h2>
+    <p>${esc(ETAPE4.place)}</p>
+    <div class="e4-chips"><span class="e4-chip">Terrains ${esc(ETAPE4.courts[div])}</span><span class="e4-chip">3 poules de 4 équipes</span><span class="e4-chip">Poules : 1 set de 21 points</span></div>
+    <p class="e4-rules">Victoire = 2 pts, défaite = 1 pt, forfait = 0. Égalité de points : ratio de points, puis confrontation directe. L'arbitre est une équipe de la même poule. Le numéro de chaque équipe est son rang fixé par l'organisation pour l'étape 4.</p>
   </div>
-  <div class="pools-grid">${pools}</div>
-  ${bracketTable(esc)}`;
+  <h2 class="e4-h">Poules</h2>
+  <div class="e4-pools">${pools}</div>
+  ${bracketSection(esc)}`;
 }
