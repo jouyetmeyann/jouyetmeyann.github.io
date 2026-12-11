@@ -8,6 +8,7 @@ import * as Plan from "./plan-site.mjs";
 import * as Stats from "./stats-data.mjs";
 import * as Estime from "./estime.mjs";
 import * as Official from "./classements-data.mjs";
+import * as Etape4 from "./etape4.mjs";
 
 const $app = document.getElementById("app");
 const $sheet = document.getElementById("sheet");
@@ -402,8 +403,8 @@ async function rawApi(url, { method = "GET", body, code, headers: extraHeaders }
 }
 async function api(path, opts) { return rawApi(`/api/live${path}`, opts); }
 
-const DEFAULT_SECTIONS = { general: true, etape1: true, etape2: true, etape3: true, reglement: true, calendrier: true, live: true, plan: true, stats: true };
-const SECTION_LABELS = { general: "Classement général", etape1: "Étape 1", etape2: "Étape 2", etape3: "Étape 3", reglement: "Règlement & charte", calendrier: "Calendrier", live: "Direct", plan: "Plan du site", stats: "Statistiques" };
+const DEFAULT_SECTIONS = { general: true, etape1: true, etape2: true, etape3: true, etape4: true, reglement: true, calendrier: true, live: true, plan: true, stats: true };
+const SECTION_LABELS = { general: "Classement général", etape1: "Étape 1", etape2: "Étape 2", etape3: "Étape 3", etape4: "Étape 4", reglement: "Règlement & charte", calendrier: "Calendrier", live: "Direct", plan: "Plan du site", stats: "Statistiques" };
 let site = { open: true, sections: { ...DEFAULT_SECTIONS }, content: null, loaded: false, asOrganiser: false, maintenance: false };
 
 async function fetchSite() {
@@ -547,6 +548,7 @@ function parseRoute() {
     return { kind: "classement", a: parts[1] || a || "general", div: parts[2] || (b === "F" || b === "M" ? b : "") };
   }
   if (root === "classement") return { kind: "classement", a: parts[1] || a || "general", div: parts[2] || (b === "F" || b === "M" ? b : "") };
+  if (root === "etape-4" || root === "etape4") return { kind: "etape4", div: parts[1] === "F" || parts[1] === "M" ? parts[1] : "" };
   if (root === "calendrier") return { kind: "calendrier" };
   if (root === "reglement") return { kind: "reglement" };
   if (root === "plan") return { kind: "plan" };
@@ -580,14 +582,15 @@ async function route() {
   stopPoll();
   ui.print = null; closeSheet();
   const r = parseRoute();
-  const needsSite = ["player", "classement", "calendrier", "reglement", "live", "orga", "r", "plan", "stats", "fiche"].includes(r.kind);
+  const needsSite = ["player", "classement", "calendrier", "reglement", "live", "orga", "r", "plan", "stats", "fiche", "etape4"].includes(r.kind);
   if (needsSite) await fetchSite();
-  if (publicLocked() && ["player", "classement", "calendrier", "reglement", "live", "r", "plan", "stats", "fiche"].includes(r.kind)) {
+  if (publicLocked() && ["player", "classement", "calendrier", "reglement", "live", "r", "plan", "stats", "fiche", "etape4"].includes(r.kind)) {
     readOnly = true; doc = null; ui.page = "maintenance";
     render(); return;
   }
   if (r.kind === "player") { doc = null; readOnly = true; ui.page = "player"; render(); return; }
   if (r.kind === "classement") { doc = null; readOnly = true; ui.page = "classement"; ui.classement = r.a || "general"; if (r.div) ui.div = r.div; render(); return; }
+  if (r.kind === "etape4") { doc = null; readOnly = true; ui.page = "etape4"; if (r.div) ui.div = r.div; render(); return; }
   if (r.kind === "calendrier") { doc = null; readOnly = true; ui.page = "calendrier"; render(); return; }
   if (r.kind === "reglement") { doc = null; readOnly = true; ui.page = "reglement"; render(); return; }
   if (r.kind === "plan") { doc = null; readOnly = true; ui.page = "plan"; render(); return; }
@@ -694,6 +697,7 @@ function render() {
   else if (ui.page === "maintenance") $app.innerHTML = renderMaintenance();
   else if (ui.page === "player") $app.innerHTML = renderPlayerHome();
   else if (ui.page === "classement") $app.innerHTML = renderClassement();
+  else if (ui.page === "etape4") $app.innerHTML = renderEtape4();
   else if (ui.page === "calendrier") $app.innerHTML = renderCalendrier();
   else if (ui.page === "reglement") $app.innerHTML = renderPublicReglement();
   else if (ui.page === "plan") $app.innerHTML = renderPlanPage();
@@ -837,7 +841,7 @@ function seasonEtapes() {
       href = "/live/" + pub.id;
       state = e.date > today ? "upcoming" : (e.date === today ? "live" : "done");
     } else {
-      href = num <= 3 ? "/classement/" + num : "";
+      href = num <= 3 ? "/classement/" + num : (num === 4 ? "/etape-4" : "");
       state = e.date >= today ? "upcoming" : "done";
     }
     return {
@@ -966,6 +970,16 @@ function renderClassement() {
   }
   return `${playerChrome(titles[key], "classement", sub)}
   <main class="wrap">${nav}${sw}${edNav}${body}</main>`;
+}
+function renderEtape4() {
+  if (!sectionOn("etape4") && !site.asOrganiser) return playerChrome("Étape 4", "calendrier") + hiddenSection("Étape 4");
+  const div = ui.div === "F" ? "F" : "M";
+  const sw = `<div class="div-switch" role="tablist" aria-label="Tableau féminin ou masculin">
+      <button type="button" data-act="cdiv" data-v="F" class="${div === "F" ? "on" : ""}">Féminin</button>
+      <button type="button" data-act="cdiv" data-v="M" class="${div === "M" ? "on" : ""}">Masculin</button>
+    </div>`;
+  return `${playerChrome("Étape 4", "calendrier", "Championnat de Martinique de Beach-Volley · saison 2026-2027")}
+  <main class="wrap">${sw}${Etape4.renderEtape4Main(esc, div)}</main>`;
 }
 function renderCalendrier() {
   if (!sectionOn("calendrier") && !site.asOrganiser) return playerChrome("Calendrier", "calendrier") + hiddenSection("Calendrier");
