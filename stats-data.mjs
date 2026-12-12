@@ -34,11 +34,11 @@ export function slugPerson(div, family, given) {
 export function displayFirstLast(p) {
   const given = (p && p.given) || "";
   const family = (p && p.family) || "";
-  return [given, family].filter(Boolean).join(" ") || (p && p.official) || "—";
+  return [given, family].filter(Boolean).join(" ") || (p && p.official) || "-";
 }
 
 export function displayOfficial(p) {
-  if (!p) return "—";
+  if (!p) return "-";
   if (p.official) return p.official;
   return [p.family, p.given].filter(Boolean).join(" ");
 }
@@ -64,7 +64,7 @@ function editDist(a, b) {
 }
 
 function parsePoints(cell) {
-  if (cell == null || cell === "") return { value: null, label: "—", played: false };
+  if (cell == null || cell === "") return { value: null, label: "-", played: false };
   const label = String(cell).trim();
   const low = fold(label);
   if (low === "f (0)" || /^f\b/.test(low)) return { value: 0, label, played: false, forfeit: true };

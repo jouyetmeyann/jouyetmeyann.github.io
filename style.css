@@ -634,3 +634,25 @@ th{font-size:.76rem}
 .e4-match.semi{border-color:#b9bff0}
 @media(min-width:760px){.e4-rows{max-width:72rem}.e4-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.e4-match{padding:.6rem .7rem}.e4-slot{font-size:.88rem}}
 .e4-live{margin:.7rem 0 .2rem}.e4-live .b{background:#f0c800;color:#252C7A;text-decoration:none}
+.e4-match.btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.e4-match.btn:active{background:#eef4fb}
+.e4-match .mh .st{margin-left:auto;font-size:.72rem;font-weight:800;border-radius:999px;padding:.05rem .5rem;background:#eef0f4;color:var(--muted)}
+.e4-match .mh .st.live{background:#fde6e3;color:#b3261e}
+.e4-match .mh .st.done{background:#dcf3e7;color:#0b5c38}
+.e4-match .mh .st.next{background:#fff3cf;color:#7a5b00}
+.e4-match.live{border-color:#d9534f;box-shadow:0 0 0 2px rgba(217,83,79,.14)}
+.e4-match.done{background:#f6fbf8}
+.e4-side{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.22rem .5rem;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:.88rem;line-height:1.25}
+.e4-side .e4-tn{min-width:0;overflow-wrap:anywhere}
+.e4-side small{display:block;font-size:.7rem;color:var(--muted);font-weight:600}
+.e4-side.w{background:#dcf3e7;border-color:#b8e2cb;font-weight:800}
+.e4-side.lo{opacity:.72}
+.e4-side .e4-sc{font-weight:800;white-space:nowrap}
+.e4-courts ul{list-style:none;margin:.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.45rem}
+.e4-court{border:1px solid var(--line);border-radius:10px;padding:.4rem .55rem;background:#fff;font-size:.84rem;display:flex;flex-direction:column;gap:.1rem}
+.e4-court b{font-size:.86rem}
+.e4-court.free{background:#e6f6ee;border-color:#b8e2cb;color:#0b5c38}
+.e4-court.busy{background:#fdeceb;border-color:#f0c4c0}
+.e4-court small{color:var(--muted);font-weight:600;overflow-wrap:anywhere}
+.e4-podium{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.35rem}
+.e4-podium li{display:flex;gap:.6rem;align-items:center;padding:.3rem .5rem;border-radius:8px;background:#fafcfd;border:1px solid var(--line)}

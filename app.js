@@ -9,6 +9,7 @@ import * as Stats from "./stats-data.mjs";
 import * as Estime from "./estime.mjs";
 import * as Official from "./classements-data.mjs";
 import * as Etape4 from "./etape4.mjs";
+import * as E4B from "./e4bracket.mjs";
 
 const $app = document.getElementById("app");
 const $sheet = document.getElementById("sheet");
@@ -127,12 +128,12 @@ const annuaire = {
   },
 };
 const personName = (p) => {
-  if (!p) return "—";
+  if (!p) return "-";
   const n = [p.prenom, p.nom].filter(Boolean).join(" ").trim();
   return n || "à confirmer";
 };
 const pairLabel = (db, b) => {
-  if (!b) return "—";
+  if (!b) return "-";
   if (b.short) return b.short;
   return `${personName(db.players[b.a])} / ${personName(db.players[b.b])}`;
 };
@@ -266,7 +267,7 @@ function commit(fn, opts = {}) {
   store.save(doc);
   ui.savedAt = Date.now();
   schedulePush();
-  if (opts.undo) toast(/effacé|corrigé$/.test(opts.undo) ? opts.undo : opts.undo + " — enregistré", { label: "Annuler", fn: undoLast });
+  if (opts.undo) toast(/effacé|corrigé$/.test(opts.undo) ? opts.undo : opts.undo + " enregistré", { label: "Annuler", fn: undoLast });
   if (!opts.silent) render();
   else updateSaveBadge();
 }
@@ -473,6 +474,12 @@ function docStamp(d) {
     if (!s) continue;
     for (const [id, m] of Object.entries(s.matches || {})) {
       parts.push("p", id, m.live ? 1 : 0, JSON.stringify(m.s || []), m.forfeit || "", m.doneAt || 0);
+    }
+    for (const [id, r] of Object.entries((s.bracket && s.bracket.e4res) || {})) {
+      parts.push("e", id, r && r.a, r && r.b, JSON.stringify(r && r.s || []), (r && r.forfeit) || "", (r && r.doneAt) || 0);
+    }
+    for (const [id, r] of Object.entries((s.bracket && s.bracket.info) || {})) {
+      if (r && (r.live || r.court)) parts.push("i", id, r.live ? 1 : 0, r.court || "");
     }
     for (const [id, r] of Object.entries((s.bracket && s.bracket.results) || {})) {
       parts.push("b", id, JSON.stringify(r && r.s || []), (r && r.forfeit) || "", (r && r.doneAt) || 0);
@@ -1381,7 +1388,21 @@ function collectBoard(view, key) {
       });
     });
   }
-  const br = C.resolveBracket(view);
+  if (E4B.isE4(view)) {
+    const { res: e4 } = E4B.resolveE4(view);
+    for (const m of E4B.E4_MATCHES) {
+      const r = e4[m.n];
+      if (r.status === "pending") continue;
+      const state = r.status === "done" ? "done" : (r.live ? "live" : "next");
+      items.push({
+        state, a: C.callName(view, r.a), b: C.callName(view, r.b),
+        wa: r.status === "done" && r.winner === r.a, wb: r.status === "done" && r.winner === r.b,
+        score: r.status === "done" ? e4ScoreText(r) : "–",
+        label: tag + " · " + E4B.e4Title(m.n), time: m.time, court: r.court, order: 1000 + m.n, key: key + "-b-" + m.n, qKey: "br:" + key + ":" + m.n, div: key, doneAt: r.doneAt || 0,
+      });
+    }
+  }
+  const br = E4B.isE4(view) ? { spec: { ORDER: [] }, res: {} } : C.resolveBracket(view);
   for (const mid of br.spec.ORDER) {
     const r = br.res[mid];
     if (r.status !== "ready" && r.status !== "done") continue;
@@ -1398,7 +1419,7 @@ function collectBoard(view, key) {
   return items;
 }
 function liveBoard() {
-  if (!readOnly) return compactBoard();
+  if (!readOnly) return courtsStrip() + compactBoard();
   const items = ["F", "M"].flatMap((k) => collectBoard(cur(doc, k), k));
   const map = doc ? Estime.estimateMap(doc) : {};
   items.forEach((x) => {
@@ -1410,8 +1431,9 @@ function liveBoard() {
   const next = items.filter((x) => x.state === "next").slice(0, 8);
   const done = items.filter((x) => x.state === "done").sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6);
   const plan = (live.length || next.length || done.length) ? courtPlanCard({ highlight: ui.planHighlight, include7: !!(doc && Conducteur.ensureConducteur(doc).court7) }) : "";
-  if (!live.length && !next.length && !done.length) return plan + nextPlayBlock();
+  if (!live.length && !next.length && !done.length) return courtsStrip() + plan + nextPlayBlock();
   return `<section class="live-board">
+    ${courtsStrip()}
     ${live.length ? `<h2>En ce moment</h2><div class="mc-list">${live.map(boardCard).join("")}</div>` : ""}
     ${next.length ? `<h2>À suivre</h2><div class="mc-list">${next.map(boardCard).join("")}</div>` : ""}
     ${done.length ? `<h2>Derniers résultats</h2><div class="mc-list">${done.map(boardCard).join("")}</div>` : ""}
@@ -1713,7 +1735,7 @@ function bracketSheet(interactive) {
   </div>`;
 }
 function tabBracket() {
-  if (doc && doc.meta && doc.meta.customBracket === "etape4") return Etape4.renderEtape4Bracket(esc);
+  if (E4B.isE4(doc)) return tabE4Bracket();
   if (Louis.usesLouis(cur())) return tabLouisBracket();
   const teams = C.teamsOf(cur()), seeds = cur().bracket.seeds || [];
   const used = new Set(seeds.filter(Boolean));
@@ -1820,6 +1842,118 @@ function openMatchSheet(m) {
   $sheet.classList.remove("hidden"); $sheet.setAttribute("aria-hidden", "false");
   setTimeout(() => document.getElementById("bs-0-0")?.focus(), 50);
 }
+function e4ScoreText(r) {
+  if (r.forfeit) return "forfait";
+  return C.fmtSets(r.s).replace(/-/g, "–").replace(/, /g, "  ") || "–";
+}
+function tabE4Bracket() {
+  const view = cur();
+  const { res, complete } = E4B.resolveE4(view);
+  const groups = [];
+  E4B.E4_MATCHES.forEach((m) => {
+    let g = groups[groups.length - 1];
+    if (!g || g.time !== m.time) { g = { time: m.time, list: [] }; groups.push(g); }
+    g.list.push(m);
+  });
+  const sideRow = (x, id, r, isA) => {
+    const done = r.status === "done";
+    const win = done && r.winner === id, lose = done && r.loser === id;
+    let sc = "";
+    if (done) {
+      if (r.forfeit) sc = lose ? "Forfait" : "";
+      else sc = (r.s || []).filter((z) => z && z[0] !== "" && z[1] !== "").map((z) => z[isA ? 0 : 1]).join(" ");
+    }
+    const nm = id
+      ? `<span class="e4-tn">${esc(C.callName(view, id))}<small>${esc(E4B.slotLabel(x))}</small></span>`
+      : `<span class="e4-tn"><span class="e4-slot ${x.k}">${esc(E4B.slotLabel(x))}</span></span>`;
+    return `<div class="e4-side ${win ? "w" : ""} ${lose ? "lo" : ""}">${nm}<span class="e4-sc">${esc(sc)}</span></div>`;
+  };
+  const cardOf = (m) => {
+    const r = res[m.n];
+    const fin = m.label === "Finale" || m.label === "Petite finale";
+    const cls = fin ? "fin" : (m.label ? "semi" : "");
+    const badge = fin ? m.label : m.id;
+    const extra = !fin && m.label ? m.label : "";
+    const stState = r.status === "done" ? "done" : (r.live ? "live" : (r.status === "ready" ? "next" : ""));
+    const stText = r.status === "done" ? (r.forfeit ? "Forfait" : "Terminé") : (r.live ? "En cours" : (r.status === "ready" ? "À venir" : ""));
+    const court = r.court && r.status !== "done" ? " · Terrain " + r.court : "";
+    const click = !readOnly && r.a && r.b;
+    const attrs = click ? `data-act="e4m" data-v="${m.n}" role="button" tabindex="0"` : "";
+    const chip = stText ? `<span class="st ${stState}">${esc(stText + court)}</span>` : "";
+    return `<div class="e4-match ${cls} ${r.live ? "live" : ""} ${r.status === "done" ? "done" : ""} ${click ? "btn" : ""}" ${attrs}><div class="mh"><span class="mid">${esc(badge)}</span>${esc(extra)}${chip}</div>
+      <div class="vs">${sideRow(m.a, r.a, r, true)}${sideRow(m.b, r.b, r, false)}</div></div>`;
+  };
+  const rows = groups.map((g) => `<div class="e4-row">
+      <div class="e4-time">${esc(g.time)}</div>
+      <div class="e4-cards">${g.list.map(cardOf).join("")}</div>
+    </div>`).join("");
+  const nom = ui.div === "F" ? "Féminin" : "Masculin";
+  const intro = complete
+    ? "Les places viennent du classement des poules : victoires, puis ratio de points, puis confrontation directe."
+    : "Le tableau se remplit tout seul dès que les 3 poules sont terminées (victoires, puis ratio de points, puis confrontation directe).";
+  return `<h2 class="e4-h">Tableau final · ${nom}</h2>
+  <section class="card">
+    <p>${intro} Les places 1 à 4 sont exemptées du premier tour (M1 à M4).</p>
+    <div class="e4-legend"><span class="e4-slot p">Place n : rang issu des poules</span><span class="e4-slot g">Gagnant Mx : vainqueur du match x</span><span class="e4-slot l">Perdant Mx : perdant du match x</span></div>
+    ${readOnly ? "" : `<p class="muted small">Touche un match prêt pour saisir le score ou un forfait. Les vainqueurs et les perdants avancent seuls.</p>`}
+    <div class="e4-rows">${rows}</div>
+  </section>
+  <p class="muted small"><a href="/etape-4">Voir la page de l'étape (poules, matchs, tableau)</a></p>`;
+}
+function openE4Sheet(n) {
+  document.querySelectorAll(".toast").forEach((x) => x.remove());
+  const view = cur(), r = E4B.resolveE4(view).res[n];
+  if (!r || !r.a || !r.b) return;
+  const rules = C.rulesOf(view, E4B.e4Phase(n)), rows = C.setSlots(rules);
+  const sv = (view.bracket.e4res || {})[n];
+  const same = sv && sv.a === r.a && sv.b === r.b;
+  const sets = same ? sv.s : null, ff = same ? (sv.forfeit || "") : "";
+  let setRows = "";
+  for (let i = 0; i < rows; i++) {
+    const s = (sets && sets[i]) || ["", ""];
+    setRows += `<div class="setrow"><span class="l">Set ${i + 1} (${C.setTarget(rules, i)} pts)</span><input class="num" type="number" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" id="bs-${i}-0" value="${esc(s[0])}"><span>–</span><input class="num" type="number" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" id="bs-${i}-1" value="${esc(s[1])}"></div>`;
+  }
+  const def = E4B.e4Def(n);
+  $sheet.innerHTML = `<div class="sheet-in"><div class="row"><h2 class="grow">${esc(E4B.e4Title(n))}</h2><button class="icon" data-act="sheet-close" aria-label="Fermer">✕</button></div>
+    <p class="muted small">${esc(ui.div === "F" ? "Féminin" : "Masculin")} · ${esc(def.time)} · ${esc(formatRules(view, E4B.e4Phase(n)))}</p>
+    <div class="vs"><b>A</b> ${esc(C.teamName(view, r.a))}<br><b>B</b> ${esc(C.teamName(view, r.b))}</div>
+    <div class="setrow head"><span class="l"></span><span class="hh">A</span><span></span><span class="hh">B</span></div>
+    ${setRows}
+    <label class="f">Forfait</label><select id="bs-ff"><option value="">Pas de forfait</option><option value="A" ${ff === "A" ? "selected" : ""}>Forfait de A (${esc(C.shortName(view, r.a))})</option><option value="B" ${ff === "B" ? "selected" : ""}>Forfait de B (${esc(C.shortName(view, r.b))})</option></select>
+    <p class="err" id="bs-err"></p>
+    <div class="row sheet-foot"><button class="b grow" data-act="e4-save" data-v="${n}">Valider</button>${r.status === "done" ? `<button class="b danger" data-act="e4-clear" data-v="${n}">Effacer</button>` : ""}</div></div>`;
+  $sheet.classList.remove("hidden"); $sheet.setAttribute("aria-hidden", "false");
+  setTimeout(() => document.getElementById("bs-0-0")?.focus(), 50);
+}
+function courtsStrip() {
+  if (!doc || !E4B.isE4(doc)) return "";
+  const cd = Conducteur.ensureConducteur(doc);
+  const courts = (cd.courts || []).filter((c) => c !== "7" || cd.court7);
+  const q = Conducteur.fullQueue(doc);
+  const lives = cd.live || {};
+  const free = courts.filter((c) => !lives[c]);
+  const chips = courts.map((c) => {
+    const live = lives[c];
+    if (!live) return `<li class="e4-court free"><b>Terrain ${esc(c)}</b><span>Libre</span></li>`;
+    const it = q.find((x) => x.key === live.key) || live;
+    const view = cur(doc, live.div || it.div);
+    return `<li class="e4-court busy"><b>Terrain ${esc(c)}</b><span>En cours : ${esc(it.label || "")}</span><small>${esc(C.callName(view, live.a || it.a))} – ${esc(C.callName(view, live.b || it.b))}</small></li>`;
+  }).join("");
+  const msg = free.length ? (free.length === 1 ? "1 terrain libre : " : free.length + " terrains libres : ") + free.join(", ") + "." : "Tous les terrains sont occupés.";
+  return `<section class="card e4-courts"><h2>Terrains</h2><p class="muted small">${esc(msg)}</p><ul>${chips}</ul></section>`;
+}
+function e4RankingTab(fr, pools) {
+  const view = cur();
+  const { res } = E4B.resolveE4(view);
+  const pod = E4B.podium(res);
+  const done = pod.some((p) => p.id);
+  const items = pod.map((p) => `<li><span class="num-badge">${p.place}</span><span>${p.id ? esc(C.callName(view, p.id)) : "à jouer"}</span></li>`).join("");
+  const podium = `<div class="card"><h2>Podium</h2>${done ? `<ul class="e4-podium">${items}</ul>` : `<p class="muted">Le podium s'affiche après la finale et la petite finale.</p>`}</div>`;
+  const grid = pools.map((p) => `<div><h3>Poule ${esc(p.name)}</h3>${rankTable(C.rankPool(view, p.id), { q: 0 })}</div>`).join("");
+  const poolBlock = pools.length ? `<div class="card wide"><h2>Classements des poules</h2><div class="pools-grid">${grid}</div></div>` : "";
+  return `<div class="cols2">${podium}${poolBlock}</div>`;
+}
+
 function closeSheet() { $sheet.classList.add("hidden"); $sheet.setAttribute("aria-hidden", "true"); $sheet.innerHTML = ""; }
 
 // ---------- Onglet Classement ----------
@@ -1848,6 +1982,7 @@ function statsBlock(fr) {
 }
 function tabRanking() {
   const fr = C.finalRanking(cur()), pools = C.poolsOf(cur());
+  if (E4B.isE4(cur())) return e4RankingTab(fr, pools);
   const inBracket = fr.rows.filter((r) => (cur().bracket.seeds || []).includes(r.id));
   return `<div class="cols2">
   <div class="card wide"><h2>${fr.complete ? "Classement final" : "Classement provisoire"}</h2>
@@ -2121,12 +2256,12 @@ function renderStatsPage() {
     const gen = (p.general || [])[0];
     const places = [1, 2, 3].map((n) => {
       const rows = p.etapes[n];
-      return rows && rows[0] ? rows[0].place : "—";
+      return rows && rows[0] ? rows[0].place : "-";
     }).join(" · ");
     const tot = gen && gen.total && gen.total.label ? gen.total.label : "";
     return `<a href="/joueur/${esc(p.id)}"><span><b>${esc(Stats.displayFirstLast(p))}</b><br><span class="muted small">${esc(Stats.displayOfficial(p))} · ${esc(places)}${tot ? " · " + esc(tot) + " pts" : ""}</span></span><span class="chev">›</span></a>`;
   }).join("");
-  const liveBlock = pairLive.length ? `<div class="card"><h2>Paires — scores saisis (étape en cours)</h2>
+  const liveBlock = pairLive.length ? `<div class="card"><h2>Paires : scores saisis (étape en cours)</h2>
     <p class="muted small">Uniquement à partir des scores saisis.</p>
     <div class="tscroll"><table class="big"><thead><tr><th>Paire</th><th class="n">J</th><th class="n">G</th><th class="n">P</th><th class="n">Sets</th><th class="n">Pts +/−</th></tr></thead>
     <tbody>${pairLive.map((s) => `<tr><td>${esc(s.name)}</td><td class="n">${s.played}</td><td class="n">${s.wins}</td><td class="n">${s.losses}</td><td class="n">${s.sw}–${s.sl}</td><td class="n">${s.pf}–${s.pa}</td></tr>`).join("")}</tbody></table></div></div>`
@@ -2169,7 +2304,7 @@ function renderFichePage() {
   const rows = [1, 2, 3].map((n) => {
     const list = p.etapes[n] || [];
     if (!list.length) return `<tr><td>Étape ${n}</td><td class="muted">n'a pas joué (ou pas au classement officiel)</td><td></td><td></td></tr>`;
-    return list.map((r) => `<tr><td>Étape ${n}${r.dateLabel ? `<br><span class="muted small">${esc(r.dateLabel)}</span>` : ""}</td><td>${esc(r.place)}</td><td class="n">${esc(r.points.label)}</td><td>${esc(r.partnerOfficial || "—")}</td></tr>`).join("");
+    return list.map((r) => `<tr><td>Étape ${n}${r.dateLabel ? `<br><span class="muted small">${esc(r.dateLabel)}</span>` : ""}</td><td>${esc(r.place)}</td><td class="n">${esc(r.points.label)}</td><td>${esc(r.partnerOfficial || "-")}</td></tr>`).join("");
   }).join("");
   const gens = (p.general || []).map((g) => `<p><b>${esc(g.place)}</b> au général avec ${esc(g.partnerOfficial)} · ${esc(g.total && g.total.label || "")} pts
     <span class="muted small">(${[g.ev[0], g.ev[1], g.ev[2]].map((e, i) => `ét. ${i + 1} : ${e.label}`).join(" · ")})</span></p>`).join("") || `<p class="muted">Pas de ligne au classement général officiel actuel.</p>`;
@@ -3027,6 +3162,19 @@ const actions = {
   seedpools: () => doArmed("seedpools"),
   seedorder: () => doArmed("seedorder"),
   bm: (v) => openMatchSheet(+v),
+  e4m: (v) => openE4Sheet(+v),
+  "e4-save": (v) => {
+    const n = +v, view = cur(), r = E4B.resolveE4(view).res[n];
+    if (!r || !r.a || !r.b) return;
+    const rules = C.rulesOf(view, E4B.e4Phase(n)), rows = C.setSlots(rules), s = [];
+    for (let i = 0; i < rows; i++) { const x = document.getElementById("bs-" + i + "-0").value, y = document.getElementById("bs-" + i + "-1").value; if (x !== "" || y !== "") s.push([x === "" ? "" : +x, y === "" ? "" : +y]); }
+    const forfeit = document.getElementById("bs-ff").value || null;
+    if (!forfeit && !C.scoreOf(s, null, rules)) { document.getElementById("bs-err").textContent = "Score incomplet selon le format (" + formatRules(view, E4B.e4Phase(n)) + ")."; return; }
+    const wasDone = r.status === "done";
+    commit((d) => E4B.setE4Result(d, n, r.a, r.b, s, forfeit), { undo: wasDone ? E4B.e4Label(n) + " corrigé" : E4B.e4Label(n) });
+    closeSheet();
+  },
+  "e4-clear": (v) => { closeSheet(); commit((d) => E4B.clearE4Result(d, +v), { undo: "Score " + E4B.e4Label(+v) + " effacé" }); },
   "sheet-close": () => closeSheet(),
   "bm-save": (v) => {
     const m = +v, br = C.resolveBracket(cur()), r = br.res[m];
@@ -3391,7 +3539,7 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   const nextEmpty = list.slice(i + 1).find((x) => !x.value);
   if (nextEmpty) nextEmpty.focus();
-  else document.querySelector(".sheet [data-act=bm-save]")?.click();
+  else document.querySelector(".sheet [data-act=bm-save], .sheet [data-act=e4-save]")?.click();
 });
 // Clavier mobile : la fiche reste au-dessus du clavier (iOS ne redimensionne pas la page)
 if (window.visualViewport) {

@@ -1,5 +1,6 @@
 /** Conducteur de jeu — attribution des terrains, file d'attente, prochain match. */
 import * as C from "./core.mjs";
+import { isE4, resolveE4, E4_MATCHES, e4Label } from "./e4bracket.mjs";
 import { usesLouis, louisSpec, matchTerrain, setLouisTerrain, formatRefLabel, effectiveRef } from "./louis-brackets.mjs";
 import { DEFAULT_COURTS, DEFAULT_COURT_GENDER, FINAL_COURTS } from "./plan-site.mjs";
 
@@ -147,6 +148,19 @@ function refTeamOfBracket(d, m, br) {
 
 function bracketQueue(doc, div) {
   const d = fac(doc, div);
+  if (isE4(d)) {
+    const { res } = resolveE4(d);
+    return E4_MATCHES.map((m) => {
+      const r = res[m.n];
+      const lab = e4Label(m.n);
+      return {
+        key: `br:${div}:${m.n}`, phase: "bracket", div, id: m.n, order: m.n, label: lab, short: lab,
+        a: r.a, b: r.b, ref: null, sets: r.s, forfeit: r.forfeit, court: r.court,
+        status: r.status === "done" ? "done" : (r.live ? "live" : (r.status === "ready" ? "ready" : "pending")),
+        skip: false, e4: true,
+      };
+    });
+  }
   if (!usesLouis(d)) {
     // fallback: FFvolley order
     const br = C.resolveBracket(d);
@@ -364,7 +378,7 @@ function assignCourtToMatch(doc, item, court, live) {
     if (!d.bracket.info[item.id]) d.bracket.info[item.id] = {};
     d.bracket.info[item.id].court = court;
     d.bracket.info[item.id].live = !!live;
-    if (usesLouis(d)) setLouisTerrain(d, item.id, court);
+    if (usesLouis(d) && !isE4(d)) setLouisTerrain(d, item.id, court);
   }
 }
 

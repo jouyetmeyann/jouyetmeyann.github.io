@@ -2,6 +2,7 @@
 import * as Louis from "./louis-brackets.mjs";
 import * as C from "./core.mjs";
 import * as Conducteur from "./conducteur.mjs";
+import { isE4, e4Def } from "./e4bracket.mjs";
 
 export const TZ = "America/Martinique";
 export const LOUIS_START_MIN = 11 * 60 + 30; // 11H30 inscrit
@@ -175,6 +176,11 @@ export function plannedOfMatch(doc, div, mid) {
   const over = overrideMin(plan, div, mid);
   if (over != null) return { min: over, source: "orga", label: fmtMin(over) };
   const view = C.bindDoc(doc, div);
+  if (isE4(view)) {
+    const def = e4Def(mid);
+    const min = def ? parseHourToMin(def.time) : null;
+    return min != null ? { min, source: "orga", label: fmtMin(min) } : { min: null, source: "none", label: "" };
+  }
   // Saisie directe sur la case Louis (organisateur), distincte de la grille.
   if (Louis.usesLouis(view)) {
     const L = view.bracket && view.bracket.louis;
