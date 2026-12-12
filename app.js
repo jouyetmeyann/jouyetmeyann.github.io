@@ -1430,7 +1430,8 @@ function collectBoard(view, key) {
 }
 function liveBoard() {
   if (!readOnly) return courtsStrip() + compactBoard();
-  const items = ["F", "M"].flatMap((k) => collectBoard(cur(doc, k), k));
+  // Étape 4 : seulement les matchs de la catégorie affichée (H ou F).
+  const items = E4B.isE4(doc) ? collectBoard(cur(doc, ui.div), ui.div) : ["F", "M"].flatMap((k) => collectBoard(cur(doc, k), k));
   const map = doc ? Estime.estimateMap(doc) : {};
   items.forEach((x) => {
     const est = map[x.qKey] || map[x.key];
@@ -1440,7 +1441,8 @@ function liveBoard() {
   const live = items.filter((x) => x.state === "live");
   const next = items.filter((x) => x.state === "next").slice(0, 8);
   const done = items.filter((x) => x.state === "done").sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6);
-  const plan = (live.length || next.length || done.length) ? courtPlanCard({ highlight: ui.planHighlight, include7: !!(doc && Conducteur.ensureConducteur(doc).court7) }) : "";
+  const e4Plan = E4B.isE4(doc);
+  const plan = e4Plan ? "" : ((live.length || next.length || done.length) ? courtPlanCard({ highlight: ui.planHighlight, include7: !!(doc && Conducteur.ensureConducteur(doc).court7) }) : "");
   if (!live.length && !next.length && !done.length) return courtsStrip() + plan + nextPlayBlock();
   return `<section class="live-board">
     ${courtsStrip()}
@@ -1450,6 +1452,10 @@ function liveBoard() {
     ${nextPlayBlock()}
     ${plan}
   </section>`;
+}
+function planFoldE4() {
+  if (!doc || !E4B.isE4(doc) || !readOnly) return "";
+  return `<details class="card plan-fold" data-keep-open="plan-fold"><summary><b>Plan du site</b></summary>${courtPlanCard({ highlight: ui.planHighlight, include7: !!(doc && Conducteur.ensureConducteur(doc).court7) })}</details>`;
 }
 
 function compactBoard() {
@@ -1532,6 +1538,7 @@ function tabPools() {
   ${!readOnly && unassigned.length ? `<div class="banner">${unassigned.length} équipe(s) sans poule : ${unassigned.map((t) => esc(t.name)).join(", ")}.</div>` : ""}
   ${!pools.length ? `<div class="card"><p>Aucune poule. ${readOnly ? "" : "Génère-les depuis l'onglet <b>Équipes</b>, ou ajoute une poule ci-dessous."}</p></div>` : ""}
   <div class="pools-grid">${pools.map((p) => poolCard(p, unassigned)).join("")}</div>
+  ${planFoldE4()}
   ${readOnly ? "" : `<div class="card"><form data-form="addpool" class="row"><input class="grow" name="name" placeholder="Nom de la poule" required><input name="court" placeholder="Terrain" style="max-width:8rem"><button class="b">Ajouter une poule</button></form></div>`}`;
 }
 function poolCard(p, unassigned) {

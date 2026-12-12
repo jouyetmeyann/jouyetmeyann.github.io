@@ -701,3 +701,7 @@ th{font-size:.76rem}
 .pm-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:center}
 .pm-line .sets{display:flex;flex-direction:row;gap:.25rem}
 .pm-line .tn{text-align:left}
+
+.plan-fold>summary{cursor:pointer}
+.plan-fold .plan-card{border:0;padding:0;margin:.5rem 0 0}
+.plan-fold .plan-card h2{display:none}
