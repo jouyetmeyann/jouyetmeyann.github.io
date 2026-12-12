@@ -131,8 +131,8 @@ export const usesLouisBracket = (d) => _usesLouis(d);
 export const poolsOf = (d) => vals(d.pools).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const poolTeams = (d, pid) => vals(d.teams).filter((t) => t.poolId === pid).sort((a, b) => (a.poolOrder ?? 0) - (b.poolOrder ?? 0));
 export const poolMatches = (d, pid) => vals(d.matches).filter((m) => m.poolId === pid).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-export const teamName = (d, id) => (id === BYE ? "exempt" : d.teams[id] ? d.teams[id].name : "—");
-export const shortName = (d, id) => { const t = d.teams[id]; if (!t) return id === BYE ? "exempt" : "—"; return t.short || t.name.split("/")[0].trim() || t.name; };
+export const teamName = (d, id) => (id === BYE ? "exempt" : d.teams[id] ? d.teams[id].name : "-");
+export const shortName = (d, id) => { const t = d.teams[id]; if (!t) return id === BYE ? "exempt" : "-"; return t.short || t.name.split("/")[0].trim() || t.name; };
 
 let _players = {};
 export function setPlayerDirectory(players) {
@@ -146,7 +146,7 @@ export function foldName(s) {
 
 export function splitPersonLabel(s) {
   const raw = String(s || "").replace(/\s+/g, " ").trim();
-  if (!raw || raw === "—" || raw === "exempt") return null;
+  if (!raw || raw === "-" || raw === "exempt") return null;
   const parts = raw.split(" ");
   const caps = (w) => {
     const letters = w.replace(/['’\-]/g, "");
@@ -220,10 +220,10 @@ function familyInitial(family) {
 }
 
 function disambiguate(person, counts, clashes) {
-  if (!person) return "—";
+  if (!person) return "-";
   const given = (person.given || "").trim();
   const family = (person.family || "").trim();
-  if (!given) return family || "—";
+  if (!given) return family || "-";
   const key = foldName(given);
   if (!counts[key] || counts[key] < 2) return given;
   const init = familyInitial(family);
@@ -252,11 +252,11 @@ function divisionCounts(d) {
 /** Prénoms pour l'annonce / le tableau / le direct. Les données restent en nom complet. */
 export function callName(d, id) {
   if (id === BYE) return "exempt";
-  if (!d || !d.teams || !d.teams[id]) return id ? "—" : "—";
+  if (!d || !d.teams || !d.teams[id]) return id ? "-" : "-";
   const people = personsOfTeam(d, id);
   if (!people.length) return shortName(d, id);
   const { counts, clashes } = divisionCounts(d);
-  const parts = people.map((p) => disambiguate(p, counts, clashes)).filter((x) => x && x !== "—");
+  const parts = people.map((p) => disambiguate(p, counts, clashes)).filter((x) => x && x !== "-");
   return parts.length ? parts.join(" & ") : shortName(d, id);
 }
 export const LETTERS = "ABCDEFGHIJ";

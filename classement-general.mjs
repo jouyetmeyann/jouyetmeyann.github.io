@@ -144,10 +144,10 @@ export function buildPlayerHistory(etapeResultsByIndex) {
 export function etapeRowsFromFinalRanking(fr, teams, { bareme, getNames } = {}) {
   const bands = bareme || defaultBareme();
   const namesOf = getNames || ((team) => {
-    if (!team) return { p1: "—", p2: "—" };
-    if (team.playerAName || team.playerBName) return { p1: team.playerAName || "—", p2: team.playerBName || "—" };
+    if (!team) return { p1: "-", p2: "-" };
+    if (team.playerAName || team.playerBName) return { p1: team.playerAName || "-", p2: team.playerBName || "-" };
     const parts = String(team.name || "").split(/\s*\/\s*/);
-    return { p1: (parts[0] || "—").trim(), p2: (parts[1] || "—").trim() };
+    return { p1: (parts[0] || "-").trim(), p2: (parts[1] || "-").trim() };
   });
   return (fr.rows || []).map((r, i) => {
     const place = r.place != null ? r.place : i + 1;

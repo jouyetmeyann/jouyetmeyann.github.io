@@ -993,7 +993,7 @@ function renderCalendrier() {
   const rows = seasonEtapes();
   const body = rows.length
     ? `<div class="card">
-      <div class="cal-season">${icsButton("/agenda/saison-2026-2027.ics", "Toute la saison — Ajouter à l'agenda")}</div>
+      <div class="cal-season">${icsButton("/agenda/saison-2026-2027.ics", "Toute la saison, ajouter à l'agenda")}</div>
       <ul class="cal-list">${rows.map((e) => `<li class="cal-item">
         <div><b>${esc(e.title)}</b> <span class="badge-state ${e.state}">${etapeStateLabel(e.state)}</span>
         <br>${esc(e.dateLabel)}
@@ -1105,7 +1105,7 @@ function renderJoueurs() {
   return `
   <header class="top">${MQ_BAR}<div class="wrap"><div class="top-row"><a class="back" href="/orga" title="Espace organisateur">‹</a>${brandMark("/orga")}<h1>Annuaire LMVB</h1></div></div></header>
   <main class="wrap">
-    <p class="banner">Liste officielle du 22 novembre 2026. Chargée seulement si l'annuaire de cet appareil est vide — tes modifications ne sont pas écrasées. Les paires se composent dans chaque étape, pas ici.</p>
+    <p class="banner">Liste officielle du 22 novembre 2026. Chargée seulement si l'annuaire de cet appareil est vide, tes modifications ne sont pas écrasées. Les paires se composent dans chaque étape, pas ici.</p>
     <div class="card"><label class="f" for="annuaire-q">Rechercher un nom ou un prénom</label>
       <input type="search" id="annuaire-q" placeholder="Ex. vero, hardy, garcy" value="${esc(q)}" autocomplete="off" spellcheck="false"></div>
     <div class="cols">${block("F", "Féminin")}${block("M", "Masculin")}</div>
@@ -1275,7 +1275,7 @@ function tabTeams() {
     <div class="row mt">${armBtn("deltour", "Supprimer cette étape", "Confirmer la suppression")}</div>
   </div>
   <div class="card"><h2>Équipes (${n})</h2>
-    <p class="muted small">Issu de <a href="#/t/${esc(doc.id)}/inscriptions/${ui.div}">Inscriptions / Composer les paires</a>. L'ordre sert au serpentin (meilleure équipe en premier) — ajuste avec ↑ ↓. Ajout manuel possible.</p>
+    <p class="muted small">Issu de <a href="#/t/${esc(doc.id)}/inscriptions/${ui.div}">Inscriptions / Composer les paires</a>. L'ordre sert au serpentin (meilleure équipe en premier), ajuste avec ↑ ↓. Ajout manuel possible.</p>
     <ol class="list teams">${teams.map((t, i) => `<li><span class="num-badge">${i + 1}</span>
       <input class="grow" data-ch="team-name" data-id="${t.id}" value="${esc(t.name)}" aria-label="Nom de l'équipe">
       <button class="icon" data-act="team-up" data-id="${t.id}" ${i === 0 ? "disabled" : ""} aria-label="Monter">↑</button>
@@ -1345,7 +1345,7 @@ function nextPlayBlock() {
     const div = k.slice(0, i), tid = k.slice(i + 1);
     const view = cur(doc, div);
     const name = C.callName(view, tid);
-    if (!name || name === "—") continue;
+    if (!name || name === "-") continue;
     const est = v.est || {};
     const clock = est.at ? Estime.fmtClock(est.at) : "";
     const lab = est.status === "live" ? "en cours" : (clock ? `vers ${clock}` : (est.label || ""));
@@ -1650,7 +1650,7 @@ function bracketBox(br, m, interactive, spec, lay) {
     const [wd] = C.dest(m, spec.G);
     const r1 = wRoundsOf(spec)[0] || [];
     return `<div class="bx bye" style="${st}"><div class="bh"><span class="mn">M${m}</span><span class="dd">pas de match</span></div>
-      <div class="byet">${r.status === "void" ? "—" : adv[1]}<br><span class="ex">${r1.includes(m) ? "exempt → directement au" : "qualifié(e) d'office →"} M${wd}</span></div></div>`;
+      <div class="byet">${r.status === "void" ? "-" : adv[1]}<br><span class="ex">${r1.includes(m) ? "exempt → directement au" : "qualifié(e) d'office →"} M${wd}</span></div></div>`;
   }
   const sides = spec.G[m].map((slot, k) => {
     const [t, lab, tid] = srcLabel(br, slot);
@@ -1714,7 +1714,7 @@ function bracketSheet(interactive) {
   const lLabs = spec.lGroups.map((grp) => (spec.STAGE[grp[0]] || "").replace(/^TP · /, "TP "));
   const [nx, ny, nw, nh] = lay.note, [fx, fy, fw, fh] = lay.format, [px, py] = lay.podium, [lx, ly] = lay.podiumLabel;
   return `<div class="de16 ${cc}" data-keep-scroll="de16" style="--pw:${pageW};--ph:${pageH}">
-    <div class="hdr" style="left:calc(8*var(--u));right:calc(8*var(--u));top:calc(6*var(--u));height:calc(13*var(--u))"><div class="dbadge">LMVB</div><div class="htxt"><div class="h1">Tableau ${size} double élimination — ${esc(doc.meta.name)} · ${esc(C.divLabel(ui.div))} (${n} équipes${byesR1 ? `, ${byesR1} exemptée${byesR1 > 1 ? "s" : ""}` : ""})</div>
+    <div class="hdr" style="left:calc(8*var(--u));right:calc(8*var(--u));top:calc(6*var(--u));height:calc(13*var(--u))"><div class="dbadge">LMVB</div><div class="htxt"><div class="h1">Tableau ${size} double élimination : ${esc(doc.meta.name)} · ${esc(C.divLabel(ui.div))} (${n} équipes${byesR1 ? `, ${byesR1} exemptée${byesR1 > 1 ? "s" : ""}` : ""})</div>
       <div class="h2"><b>${esc(fmtDate(doc.meta.date))}</b>${doc.meta.place ? " · " + esc(doc.meta.place) : ""}</div></div>
       <div class="hright"><div class="sexe">Tableau ${esc(cat.toLowerCase())}</div><div class="phase">${real} matchs</div></div></div>
     ${sec(10, lay.yWlabel, "TABLEAU GAGNANT · 0 défaite")}
@@ -1767,7 +1767,7 @@ function tabBracket() {
       ${armBtnIf(seeds.some(Boolean) && Object.keys(cur().bracket.results || {}).length, "seedinsc", "Remplir depuis les inscriptions", "Confirmer ?")}</div>
     ${teams.length > size ? `<p class="warn">${teams.length} équipes : le tableau a ${size} places, seules les ${size} premières têtes de série y entrent.</p>` : ""}
     ${teams.length <= size && seeds.some(Boolean) && teams.some((t) => !used.has(t.id)) ? `<p class="warn">${teams.filter((t) => !used.has(t.id)).length} équipe(s) sans place dans le tableau : utilise « Remplir depuis… » ou choisis-les ci-dessous.</p>` : ""}
-    <div class="seedgrid">${Array.from({ length: size }, (_, i) => `<label><b>TS${i + 1}</b></label>${comboHTML({ dataCh: "seed", attrs: `data-i="${i}"`, value: seeds[i] || "", blank: "— exempt —", placeholder: "Rechercher une équipe…", options: teams.map((t) => ({ value: t.id, label: t.name, search: t.name, disabled: used.has(t.id) && seeds[i] !== t.id })) })}`).join("")}</div>
+    <div class="seedgrid">${Array.from({ length: size }, (_, i) => `<label><b>TS${i + 1}</b></label>${comboHTML({ dataCh: "seed", attrs: `data-i="${i}"`, value: seeds[i] || "", blank: "exempt", placeholder: "Rechercher une équipe…", options: teams.map((t) => ({ value: t.id, label: t.name, search: t.name, disabled: used.has(t.id) && seeds[i] !== t.id })) })}`).join("")}</div>
   </details></div>`;
   return `${quickScoreBar(C.resolveBracket(cur()))}${seedEditor}
   <div class="card"><div class="row"><h2 class="grow">Tableau double élimination · ${size} places</h2>
@@ -2148,7 +2148,7 @@ function tabReglement() {
 
       <h3>Tenues</h3>
       <p>Les équipes doivent se présenter en tenues réglementaires uniformes (au plus tard à la dernière étape). Rappel du règlement LMVB : l'équipement d'un joueur se compose d'un short ou d'un maillot de bain et d'un tee-shirt ou d'une brassière de même type et couleur. Les maillots doivent être numérotés 1 et 2. Le numéro doit être placé sur la poitrine (8&nbsp;cm × 6&nbsp;cm), de couleur contrastée avec celle des maillots. Brassières comme débardeurs peuvent être remplacés par de simples T-shirts.</p>
-      <p class="muted small">Les règles FIVB 2025–2028 précisent en outre que les joueurs jouent pieds nus, sauf autorisation des arbitres, et qu'un maillot de corps ou une brassière est facultatif sauf si le règlement du tournoi l'exige — ce que fait ici le règlement LMVB.</p>
+      <p class="muted small">Les règles FIVB 2025–2028 précisent en outre que les joueurs jouent pieds nus, sauf autorisation des arbitres, et qu'un maillot de corps ou une brassière est facultatif sauf si le règlement du tournoi l'exige, ce que fait ici le règlement LMVB.</p>
 
       <h3>Compléments officiels (FIVB 2025–2028 / FFVolley)</h3>
       <p>Ces points ne sont pas détaillés dans les documents LMVB ; ils viennent des règles officielles FIVB, auxquelles le règlement local se réfère.</p>
@@ -2200,7 +2200,7 @@ function tabReglement() {
 
     <div class="card reg-card" id="reg-charte">
       <h2>Charte et bonnes pratiques</h2>
-      <p class="muted small">Source : Charte du beach-volley en Martinique — Évolution du fonctionnement des étapes, saison 2026–2027.</p>
+      <p class="muted small">Source : Charte du beach-volley en Martinique : Évolution du fonctionnement des étapes, saison 2026–2027.</p>
       <p>Afin de poursuivre le développement du beach-volley en Martinique et de proposer un circuit plus attractif, compétitif et structuré, plusieurs évolutions sont mises en place cette saison.</p>
 
       <h3>Montant de l'inscription et prize money</h3>
@@ -2230,10 +2230,10 @@ function tabReglement() {
     <div class="card sources" id="reg-sources">
       <h2>Sources</h2>
       <ul>
-        <li><b>Charte du beach-volley en Martinique</b> — Évolution du fonctionnement des étapes, saison 2026–2027 (document LMBV / organisation locale).</li>
+        <li><b>Charte du beach-volley en Martinique</b> : Évolution du fonctionnement des étapes, saison 2026–2027 (document LMBV / organisation locale).</li>
         <li><b>Règlement général du championnat de beach-volley</b> et <b>Règlement annuel des épreuves de beach-volley</b>, saison 2026/2027 (LMVB).</li>
-        <li><b>FIVB — Official Beach Volleyball Rules 2025–2028</b> (édition courante, approuvée par le 39<sup>e</sup> Congrès mondial FIVB 2024, à appliquer depuis le 1<sup>er</sup> janvier 2025). Page officielle : <a href="https://www.fivb.com/beach-volleyball/the-game/official-rules-of-the-games/" target="_blank" rel="noopener">fivb.com — Official Rules of the Games</a>. PDF anglais : <a href="https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf" target="_blank" rel="noopener">FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf</a>.</li>
-        <li><b>Version française</b> des mêmes règles, publiée pour le circuit français : <a href="https://www.ffvbbeach.org/ffvbapp/webcca/FIVB-BeachVolleyball_Rules_2025-2028-FR-v1.pdf" target="_blank" rel="noopener">Règles officielles de Beach Volleyball 2025–2028 (FR)</a>. La FFVolley les référence également dans ses <a href="https://extranet.ffvb.org/documents-ffvb/arbitrage/" target="_blank" rel="noopener">documents d'arbitrage</a> (« FIVB — Règles Officielles Beach Volley 2025-2028 ») et sur la page <a href="https://ffvolley.org/310-37-1-Le-Beach-Volley" target="_blank" rel="noopener">Le Beach Volley — ffvolley.org</a>.</li>
+        <li><b>FIVB, Official Beach Volleyball Rules 2025–2028</b> (édition courante, approuvée par le 39<sup>e</sup> Congrès mondial FIVB 2024, à appliquer depuis le 1<sup>er</sup> janvier 2025). Page officielle : <a href="https://www.fivb.com/beach-volleyball/the-game/official-rules-of-the-games/" target="_blank" rel="noopener">fivb.com, Official Rules of the Games</a>. PDF anglais : <a href="https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf" target="_blank" rel="noopener">FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf</a>.</li>
+        <li><b>Version française</b> des mêmes règles, publiée pour le circuit français : <a href="https://www.ffvbbeach.org/ffvbapp/webcca/FIVB-BeachVolleyball_Rules_2025-2028-FR-v1.pdf" target="_blank" rel="noopener">Règles officielles de Beach Volleyball 2025–2028 (FR)</a>. La FFVolley les référence également dans ses <a href="https://extranet.ffvb.org/documents-ffvb/arbitrage/" target="_blank" rel="noopener">documents d'arbitrage</a> (« FIVB, Règles Officielles Beach Volley 2025-2028 ») et sur la page <a href="https://ffvolley.org/310-37-1-Le-Beach-Volley" target="_blank" rel="noopener">Le Beach Volley, ffvolley.org</a>.</li>
       </ul>
     </div>
   </article>`;
@@ -2470,8 +2470,8 @@ function poolSheet(p, idx) {
   const L = (id) => C.LETTERS[teams.findIndex((t) => t.id === id)] || "?";
   const cat = C.divLabel(ui.div);
   return `<section class="page portrait ${ui.div === "M" ? "H" : "F"}">
-    <div class="ps-head"><img src="/lmvb-logo.svg" alt=""><div><div class="ps-title">POULE ${esc(p.name)}</div><div class="ps-sub">Feuille de score — résultats</div></div></div>
-    <div class="ps-bar"><span class="pill">TOURNOI ${esc(cat.toUpperCase())}</span> ${esc(doc.meta.name)} · Poule ${esc(p.name)}${p.court ? " · Terrain " + esc(p.court) : ""} · ${esc(fmtDate(doc.meta.date))}${doc.meta.place ? " — " + esc(doc.meta.place) : ""}</div>
+    <div class="ps-head"><img src="/lmvb-logo.svg" alt=""><div><div class="ps-title">POULE ${esc(p.name)}</div><div class="ps-sub">Feuille de score et résultats</div></div></div>
+    <div class="ps-bar"><span class="pill">TOURNOI ${esc(cat.toUpperCase())}</span> ${esc(doc.meta.name)} · Poule ${esc(p.name)}${p.court ? " · Terrain " + esc(p.court) : ""} · ${esc(fmtDate(doc.meta.date))}${doc.meta.place ? " · " + esc(doc.meta.place) : ""}</div>
     <h3>Noms des équipes</h3>
     <table class="ps"><thead><tr><th style="width:16mm">Équipe</th><th>Nom de l'équipe</th></tr></thead><tbody>${teams.map((t, i) => `<tr><td class="lt">${C.LETTERS[i]}</td><td><b>${esc(t.name)}</b></td></tr>`).join("")}</tbody></table>
     <h3>Matchs</h3>
@@ -2484,7 +2484,7 @@ function poolSheet(p, idx) {
     </tbody></table>
     <h3>Classement final de la poule</h3>
     <table class="ps"><thead><tr><th>Équipe</th><th>V</th><th>D</th><th>Pts</th><th>PM</th><th>PE</th><th>Diff</th><th>Ratio</th><th>Rang</th></tr></thead><tbody>
-    ${rank.map((r) => `<tr><td class="lt2">${L(r.id)} — ${esc(C.shortName(cur(), r.id))}</td><td class="c">${r.wins}</td><td class="c">${r.losses}</td><td class="c">${r.pts}</td><td class="c">${r.pf}</td><td class="c">${r.pa}</td><td class="c">${r.diff > 0 ? "+" : ""}${r.diff}</td><td class="c">${C.fmtRatio(r.ratio)}</td><td class="c"><b>${r.played ? r.rank : ""}</b></td></tr>`).join("")}
+    ${rank.map((r) => `<tr><td class="lt2">${L(r.id)} : ${esc(C.shortName(cur(), r.id))}</td><td class="c">${r.wins}</td><td class="c">${r.losses}</td><td class="c">${r.pts}</td><td class="c">${r.pf}</td><td class="c">${r.pa}</td><td class="c">${r.diff > 0 ? "+" : ""}${r.diff}</td><td class="c">${C.fmtRatio(r.ratio)}</td><td class="c"><b>${r.played ? r.rank : ""}</b></td></tr>`).join("")}
     </tbody></table>
     <p class="small note2">${esc(formatRules(cur(), "pool"))}. Victoire = 2 pts, défaite = 1 pt, forfait = 0. Diff = points marqués − points encaissés. Classement : victoires, puis ratio de points (marqués ÷ encaissés ; ∞ si aucun point encaissé), puis confrontation directe (RPE FFvolley, art. 43.5).</p>
     <div class="pfoot"><span>LMVB · ${esc(doc.meta.name)} · ${esc(cat)} · Poule ${esc(p.name)}</span><span>Page ${idx}</span></div>
@@ -2495,13 +2495,13 @@ function rankingSheet() {
   const pod = fr.rows.filter((r) => r.place && r.place <= 3);
   return `<section class="page portrait ${ui.div === "M" ? "H" : "F"}">
     <div class="ps-head"><img src="/lmvb-logo.svg" alt=""><div><div class="ps-title">${fr.complete ? "CLASSEMENT FINAL" : "CLASSEMENT PROVISOIRE"}</div><div class="ps-sub">${esc(doc.meta.name)}</div></div></div>
-    <div class="ps-bar"><span class="pill">TOURNOI ${esc(cat.toUpperCase())}</span> ${esc(fmtDate(doc.meta.date))}${doc.meta.place ? " — " + esc(doc.meta.place) : ""}</div>
+    <div class="ps-bar"><span class="pill">TOURNOI ${esc(cat.toUpperCase())}</span> ${esc(fmtDate(doc.meta.date))}${doc.meta.place ? " · " + esc(doc.meta.place) : ""}</div>
     ${pod.length ? `<div class="podline">${pod.map((r) => `<span><b>${r.place === 1 ? "1er" : r.place + "e"}</b> ${esc(r.name)}</span>`).join("")}</div>` : ""}
     ${finalTable(fr)}
     <p class="small note2">J = matchs joués · V = gagnés · D = perdus · PM = points marqués · PE = points encaissés · Diff = PM − PE · Ratio = PM ÷ PE (∞ si aucun point encaissé) · Sets = gagnés-perdus · Moy. = points marqués par match. Poules et tableau compris.</p>
     <h3>Statistiques</h3>${statsBlock(fr)}
     <h3>Parcours dans le tableau</h3>
-    <table class="ps small"><tbody>${fr.rows.filter((r) => (cur().bracket.seeds || []).includes(r.id)).map((r) => `<tr><td style="width:45mm"><b>${esc(r.name)}</b></td><td>${pathText(fr.br, r.id) || "—"}</td></tr>`).join("")}</tbody></table>
+    <table class="ps small"><tbody>${fr.rows.filter((r) => (cur().bracket.seeds || []).includes(r.id)).map((r) => `<tr><td style="width:45mm"><b>${esc(r.name)}</b></td><td>${pathText(fr.br, r.id) || "-"}</td></tr>`).join("")}</tbody></table>
     <div class="pfoot"><span>LMVB · ${esc(doc.meta.name)} · ${esc(cat)}</span><span>Édité le ${new Date().toLocaleDateString("fr-FR")}</span></div>
   </section>`;
 }
@@ -2530,8 +2530,8 @@ function planningSheet() {
   };
   const page = (div, title) => `<section class="page portrait">
     <div class="ps-head"><img src="/lmvb-logo.svg" alt=""><div><div class="ps-title">HORAIRES PRÉVUS</div><div class="ps-sub">${esc(m.name || "Étape")} · ${esc(title)}</div></div></div>
-    <div class="ps-bar"><span class="pill">ÉTAPE</span> ${esc(fmtDate(m.date))}${m.place ? " — " + esc(m.place) : ""}</div>
-    <p>Terrains : ${courts || "—"}</p>
+    <div class="ps-bar"><span class="pill">ÉTAPE</span> ${esc(fmtDate(m.date))}${m.place ? " · " + esc(m.place) : ""}</div>
+    <p>Terrains : ${courts || "-"}</p>
     <p>Début ${esc(start)} · Durée prévue d'un match ${plan.durationMin} min · Finales ${esc(finals)}</p>
     <h3>${esc(title)}</h3>
     <table class="ps"><thead><tr><th>Match</th><th>Prévu</th><th>Note</th></tr></thead><tbody>${rowsFor(div)}</tbody></table>
@@ -2610,15 +2610,15 @@ function tabLouisBracket() {
   const used = new Set(seeds.filter(Boolean));
   const nSeeds = spec.seeds;
   const nAuto = C.pairsOf(d).length || teams.length;
-  const seedEditor = readOnly ? "" : `<div class="card"><h2>Têtes de série — tableau de Louis (${sheet === "M" ? "hommes, 13 places, exempts 1-2-3" : "femmes, 14 places, exempts 1-2"})</h2>
+  const seedEditor = readOnly ? "" : `<div class="card"><h2>Têtes de série, tableau de Louis (${sheet === "M" ? "hommes, 13 places, exempts 1-2-3" : "femmes, 14 places, exempts 1-2"})</h2>
     <p class="muted small">${nAuto ? `${nAuto} paire${nAuto > 1 ? "s" : ""} inscrite${nAuto > 1 ? "s" : ""}` : "Aucune paire inscrite pour l'instant"}. Les têtes de série suivent le classement global à l'issue des poules (tous les 1ers, puis les 2es…). Si une tête manque, elle est exemptée. Chaque case, l'arbitre, le terrain (T), l'heure et le format restent modifiables.</p>
     ${formulaPicker()}
-    <details class="mt" data-keep-open="seeds-louis" ${seeds.slice(0, nSeeds).some(Boolean) ? "" : "open"}><summary>Têtes de série (1 à ${nSeeds}) — ${seeds.slice(0, nSeeds).filter(Boolean).length} placée${seeds.slice(0, nSeeds).filter(Boolean).length > 1 ? "s" : ""}</summary>
+    <details class="mt" data-keep-open="seeds-louis" ${seeds.slice(0, nSeeds).some(Boolean) ? "" : "open"}><summary>Têtes de série (1 à ${nSeeds}) : ${seeds.slice(0, nSeeds).filter(Boolean).length} placée${seeds.slice(0, nSeeds).filter(Boolean).length > 1 ? "s" : ""}</summary>
     <div class="row">${armBtnIf(seeds.some(Boolean) && Object.keys(d.bracket.results || {}).length, "seedpools", "Remplir depuis les poules", "Les résultats du tableau seront à ressaisir. Confirmer ?")}
       ${armBtnIf(seeds.some(Boolean) && Object.keys(d.bracket.results || {}).length, "seedorder", "Remplir depuis l'ordre des équipes", "Confirmer ?")}
       ${armBtnIf(seeds.some(Boolean) && Object.keys(d.bracket.results || {}).length, "seedinsc", "Remplir depuis les inscriptions", "Confirmer ?")}</div>
     <p class="muted small">Changer une tête efface les scores devenus caducs (bouton Annuler juste après).</p>
-    <div class="seedgrid">${Array.from({ length: nSeeds }, (_, i) => `<label><b>(${i + 1})</b></label>${comboHTML({ dataCh: "seed", attrs: `data-i="${i}"`, value: seeds[i] || "", blank: "— exempt —", placeholder: "Rechercher une équipe…", options: teams.map((t) => ({ value: t.id, label: t.name, search: t.name, disabled: used.has(t.id) && seeds[i] !== t.id })) })}`).join("")}</div>
+    <div class="seedgrid">${Array.from({ length: nSeeds }, (_, i) => `<label><b>(${i + 1})</b></label>${comboHTML({ dataCh: "seed", attrs: `data-i="${i}"`, value: seeds[i] || "", blank: "exempt", placeholder: "Rechercher une équipe…", options: teams.map((t) => ({ value: t.id, label: t.name, search: t.name, disabled: used.has(t.id) && seeds[i] !== t.id })) })}`).join("")}</div>
     </details>
   </div>`;
   const orgaFlags = !readOnly && spec.flags && spec.flags.length
@@ -2650,7 +2650,7 @@ function louisSlotText(d, br, resolvedSide) {
     return { text: `${s && written.trim() !== `(${s})` ? `(${s}) ` : ""}${C.callName(d, team)}`, kind: "team", written };
   }
   if (team === C.BYE) return { text: "exempt", kind: "bye", written };
-  return { text: written || "—", kind: "ph", written };
+  return { text: written || "-", kind: "ph", written };
 }
 
 function louisRefResolved(d, br, match) {
@@ -2747,12 +2747,12 @@ function openLouisEditors(m) {
   };
   return `<details class="mt louis-edit"><summary>Entrées, arbitre, terrain, heure, format (feuille de Louis)</summary>
     <p class="muted small">Libellé écrit conservé. Un changement ici devient la source pour le flux automatique.</p>
-    <div class="two"><div><label class="f">Case A (écrit : ${esc(ea.written || "—")})</label>${slotSelect("a", ea.slot)}</div>
-    <div><label class="f">Case B (écrit : ${esc(eb.written || "—")})</label>${slotSelect("b", eb.slot)}</div></div>
+    <div class="two"><div><label class="f">Case A (écrit : ${esc(ea.written || "-")})</label>${slotSelect("a", ea.slot)}</div>
+    <div><label class="f">Case B (écrit : ${esc(eb.written || "-")})</label>${slotSelect("b", eb.slot)}</div></div>
     <label class="f">Arbitre</label>
     <input id="ls-ref-written" value="${esc((er.ref && er.ref.written) || "")}" placeholder="Libellé (PM4, poule 1…)">
     <label class="f">Équipe arbitre (si déjà connue)</label>
-    ${comboHTML({ id: "ls-ref-pick", value: er.pick || "", blank: "— pas encore choisi —", placeholder: "Choisir l'équipe qui siffle…", options: C.teamsOf(d).map((t) => ({ value: t.id, label: t.name, search: t.name })) })}
+    ${comboHTML({ id: "ls-ref-pick", value: er.pick || "", blank: "pas encore choisi", placeholder: "Choisir l'équipe qui siffle…", options: C.teamsOf(d).map((t) => ({ value: t.id, label: t.name, search: t.name })) })}
     <div class="two"><div><label class="f">Heure</label><input id="bs-time" value="${esc(Louis.matchTime(d, def) || "")}"></div>
     <div><label class="f">Terrain (T)</label><input id="bs-court" value="${esc(Louis.matchTerrain(d, def) || "")}" placeholder="N° de terrain"></div></div>
     <div class="two"><div><label class="f">Sets gagnants</label><input id="ls-winsets" class="num" type="number" min="1" max="3" value="${esc(fmt.winSets || "")}" placeholder="défaut"></div>
@@ -2863,7 +2863,7 @@ function tabConducteur() {
     }
     const it = c.item;
     return `<article class="cd-court live ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3>
-      <p><span class="pulse"></span> <b>En cours</b> — ${esc(Conducteur.describeItem(doc, it))}</p>
+      <p><span class="pulse"></span> <b>En cours</b> : ${esc(Conducteur.describeItem(doc, it))}</p>
       <div class="row mt"><button class="b" data-act="cd-finish" data-court="${esc(c.court)}">Terminé</button></div>
     </article>`;
   }).join("");
@@ -2913,7 +2913,7 @@ function tabConducteur() {
   <div class="card"><h2>Prochain dans l'ordre</h2>
     ${prop.strict ? `<p>${esc(Conducteur.describeItem(doc, prop.strict))}</p>${prop.blockedReason ? `<p class="warn">${esc(prop.blockedReason)}</p>` : `<p class="ok-msg">Prêt à lancer.</p>`}` : `<p>Plus rien à lancer.</p>`}
     ${prop.launchable && prop.strict && prop.launchable.key !== prop.strict.key ? `<p>Option : lancer ${esc(Conducteur.describeItem(doc, prop.launchable))} (premier match lançable).</p>` : ""}
-    ${otherFree.length && prop.launchable ? `<p>Aussi libre : ${otherFree.map((s) => "terrain " + s.court + " (prévu " + (s.gender === "F" ? "F" : "H") + ")").join(", ")} — tu peux y lancer ce match.</p>` : ""}
+    ${otherFree.length && prop.launchable ? `<p>Aussi libre : ${otherFree.map((s) => "terrain " + s.court + " (prévu " + (s.gender === "F" ? "F" : "H") + ")").join(", ")}, tu peux y lancer ce match.</p>` : ""}
   </div>
   <div class="card"><h2>File d'attente</h2>
     <ul class="cd-queue">${queue}</ul>
@@ -3017,7 +3017,7 @@ function renderGeneralCheck() {
     const { official, computed, compare, etapes } = computeGeneralCheck(div);
     const list = (compare && compare.mismatches) || [];
     const diffs = list.slice(0, 16).map((m) => {
-      const extra = m.type === "values" || m.type === "total" ? ` — officiel ${m.expectedTotal} / calculé ${m.gotTotal}` : m.type === "missing" ? " — au PDF officiel, absent du recalcul" : m.type === "extra" ? " — au recalcul seulement" : "";
+      const extra = m.type === "values" || m.type === "total" ? ` : officiel ${m.expectedTotal} / calculé ${m.gotTotal}` : m.type === "missing" ? " : au PDF officiel, absent du recalcul" : m.type === "extra" ? " : au recalcul seulement" : "";
       return `<li>${esc(m.pair || JSON.stringify(m))}${esc(extra)}</li>`;
     }).join("");
     return `<div><h3>${div === "F" ? "Féminin" : "Masculin"}</h3>
@@ -3027,7 +3027,7 @@ function renderGeneralCheck() {
       ${diffs ? `<ul class="muted small">${diffs}</ul>` : `<p class="ok-msg">Pas d'écart listé entre le PDF officiel et le recalcul (hors corrections déjà notées sur le PDF).</p>`}
     </div>`;
   }).join("");
-  return `<div class="card"><h2>Classement général — contrôle</h2>
+  return `<div class="card"><h2>Classement général, contrôle</h2>
     <p class="muted small">Le document officiel reste la source publique. Relis le recalcul avant une éventuelle nouvelle édition.</p>
     <div class="cols2">${blocks}</div>
   </div>`;
@@ -3234,7 +3234,7 @@ const actions = {
     box.innerHTML = `<input readonly value="${esc(url)}" class="mt" id="publink-in"><div class="row mt"><button class="b sm" data-act="copylink">Copier le lien</button>${navigator.share ? `<button class="b sm sec" data-act="sharelink">Partager…</button>` : ""}<a class="b sm sec" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir</a></div><p class="muted small">Lien de ${url.length} caractères, résultats à la date du ${new Date().toLocaleString("fr-FR")}.</p>`;
   },
   copylink: async () => { const v = document.getElementById("publink-in").value; try { await navigator.clipboard.writeText(v); toast("Lien copié"); } catch { document.getElementById("publink-in").select(); toast("Sélectionné : copie-le"); } },
-  sharelink: () => navigator.share({ title: doc.meta.name, text: `Résultats — ${doc.meta.name}`, url: document.getElementById("publink-in").value }).catch(() => {}),
+  sharelink: () => navigator.share({ title: doc.meta.name, text: `Résultats : ${doc.meta.name}`, url: document.getElementById("publink-in").value }).catch(() => {}),
   export: () => {
     const blob = new Blob([JSON.stringify(doc, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);

@@ -10,7 +10,7 @@ UID:lmbv-etape-1-2026@beach-volley-martinique.netlify.app
 DTSTAMP:20261202T161527Z
 DTSTART;VALUE=DATE:20260926
 DTEND;VALUE=DATE:20260927
-SUMMARY:Étape 1 — Championnat de Martinique de Beach-Volley
+SUMMARY:Étape 1, Championnat de Martinique de Beach-Volley
 LOCATION:Plage du Coin, Le Carbet
 DESCRIPTION:Championnat de Martinique de Beach-Volley 2026-2027. Plage du C
  oin, Le Carbet.
@@ -22,7 +22,7 @@ UID:lmbv-etape-2-2026@beach-volley-martinique.netlify.app
 DTSTAMP:20261202T161527Z
 DTSTART;VALUE=DATE:20261018
 DTEND;VALUE=DATE:20261019
-SUMMARY:Étape 2 — Championnat de Martinique de Beach-Volley
+SUMMARY:Étape 2, Championnat de Martinique de Beach-Volley
 LOCATION:Plage du Coin, Le Carbet
 DESCRIPTION:Championnat de Martinique de Beach-Volley 2026-2027. Plage du C
  oin, Le Carbet.
@@ -34,7 +34,7 @@ UID:lmbv-etape-3-2026@beach-volley-martinique.netlify.app
 DTSTAMP:20261202T161527Z
 DTSTART;VALUE=DATE:20261122
 DTEND;VALUE=DATE:20261123
-SUMMARY:Étape 3 — Championnat de Martinique de Beach-Volley
+SUMMARY:Étape 3, Championnat de Martinique de Beach-Volley
 LOCATION:Plage du Coin, Le Carbet
 DESCRIPTION:Championnat de Martinique de Beach-Volley 2026-2027. Plage du C
  oin, Le Carbet.
@@ -46,7 +46,7 @@ UID:lmbv-etape-4-2026@beach-volley-martinique.netlify.app
 DTSTAMP:20261202T161527Z
 DTSTART:20261213T153000Z
 DTEND:20261213T220000Z
-SUMMARY:Étape 4 — Championnat de Martinique de Beach-Volley
+SUMMARY:Étape 4, Championnat de Martinique de Beach-Volley
 LOCATION:Plage du Coin, Le Carbet
 DESCRIPTION:Championnat de Martinique de Beach-Volley 2026-2027. Début ind
  icatif 11h30 (heure de Martinique)\, finales prévues vers 16h.
