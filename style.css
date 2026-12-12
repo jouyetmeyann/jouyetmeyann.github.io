@@ -705,3 +705,11 @@ th{font-size:.76rem}
 .plan-fold>summary{cursor:pointer}
 .plan-fold .plan-card{border:0;padding:0;margin:.5rem 0 0}
 .plan-fold .plan-card h2{display:none}
+
+.cd-cross,.cd-pick{margin-top:.5rem}
+.cd-cross>summary,.cd-pick>summary{display:inline-block;list-style:none;cursor:pointer}
+.cd-cross>summary::-webkit-details-marker,.cd-pick>summary::-webkit-details-marker{display:none}
+.cd-cross-list{display:flex;flex-direction:column;gap:.35rem;margin-top:.5rem}
+.cd-cross-list .b{text-align:left;white-space:normal}
+.cd-free-names{margin:.3rem 0}
+.cd-q-act{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem}

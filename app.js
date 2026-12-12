@@ -447,6 +447,57 @@ async function saveAccess(patch) {
   return true;
 }
 let pushTimer = null, pollTimer = null;
+// Synchronisation entre appareils organisateurs : fusion à trois voies (base = dernier état connu du serveur).
+let syncBase = null, pushing = false, orgaPollTimer = null, orgaStale = false;
+const jsonEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isPlainObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const isAtomic = (x) => isPlainObj(x) && "started" in x && "key" in x;
+function merge3(base, local, remote) {
+  if (jsonEq(local, base)) return structuredClone(remote);
+  if (jsonEq(remote, base) || jsonEq(remote, local)) return structuredClone(local);
+  if (isPlainObj(local) && isPlainObj(remote) && !isAtomic(local) && !isAtomic(remote)) {
+    const b = isPlainObj(base) ? base : {};
+    const out = {};
+    for (const k of new Set([...Object.keys(b), ...Object.keys(local), ...Object.keys(remote)])) {
+      const inB = k in b, inL = k in local, inR = k in remote;
+      if (!inL && !inR) continue;
+      if (!inL) { if (inB && jsonEq(b[k], remote[k])) continue; out[k] = structuredClone(remote[k]); continue; }
+      if (!inR) { if (inB && jsonEq(b[k], local[k])) continue; out[k] = structuredClone(local[k]); continue; }
+      out[k] = merge3(inB ? b[k] : undefined, local[k], remote[k]);
+    }
+    return out;
+  }
+  return structuredClone(local);
+}
+function isEditing() {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || !!document.querySelector("#sheet:not(.hidden)");
+}
+function adoptMerged(merged) {
+  doc = normalizeDoc(merged);
+  store.save(doc);
+  if (isEditing()) orgaStale = true; else render();
+}
+function stopOrgaPoll() { if (orgaPollTimer) { clearInterval(orgaPollTimer); orgaPollTimer = null; } }
+function startOrgaPoll(id) {
+  stopOrgaPoll();
+  const tick = async () => {
+    if (readOnly || !doc || doc.id !== id || !getCode() || pushing || pushTimer || !syncBase) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (orgaStale && !isEditing()) { orgaStale = false; render(); }
+    try {
+      const { ok, data } = await api("/" + encodeURIComponent(id));
+      if (!ok || !data || !data.doc || pushing || pushTimer || !doc || doc.id !== id) return;
+      if (jsonEq(data.doc, syncBase)) return;
+      const merged = merge3(syncBase, doc, data.doc);
+      syncBase = data.doc;
+      const needPush = !jsonEq(merged, data.doc);
+      adoptMerged(merged);
+      if (needPush) schedulePush();
+    } catch {}
+  };
+  orgaPollTimer = setInterval(tick, 8000);
+}
 function schedulePush() {
   if (readOnly || !doc || !getCode()) return;
   ui.cloud = "pending";
@@ -455,14 +506,34 @@ function schedulePush() {
   pushTimer = setTimeout(pushDoc, 450);
 }
 async function pushDoc() {
+  pushTimer = null;
   if (!doc || !getCode()) return;
+  if (pushing) { pushTimer = setTimeout(pushDoc, 600); return; }
+  pushing = true;
   ui.cloud = "pending";
+  let merged = false;
   try {
-    const { ok, status } = await api("/" + encodeURIComponent(doc.id), { method: "PUT", body: { doc } });
+    const id = doc.id;
+    if (syncBase) {
+      const g = await api("/" + encodeURIComponent(id));
+      if (g.ok && g.data && g.data.doc && doc && doc.id === id && !jsonEq(g.data.doc, syncBase)) {
+        const m = merge3(syncBase, doc, g.data.doc);
+        doc = normalizeDoc(m); store.save(doc); merged = true;
+      }
+    }
+    const sent = structuredClone(doc);
+    const { ok, status, data } = await api("/" + encodeURIComponent(id), { method: "PUT", body: { doc: sent } });
     if (status === 401) { ui.cloud = "auth"; ui.codeOk = false; }
-    else if (ok) { ui.cloud = "ok"; ui.cloudAt = Date.now(); ui.codeOk = true; }
+    else if (ok) {
+      ui.cloud = "ok"; ui.cloudAt = Date.now(); ui.codeOk = true;
+      if (data && data.updated) sent.meta.updated = data.updated;
+      sent.id = id;
+      syncBase = sent;
+    }
     else ui.cloud = "err";
   } catch { ui.cloud = "offline"; }
+  pushing = false;
+  if (merged) { if (isEditing()) orgaStale = true; else render(); }
   updateSaveBadge();
 }
 function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
@@ -586,7 +657,7 @@ async function decodeDoc(s) {
 
 // ---------------- Routage ----------------
 async function route() {
-  stopPoll();
+  stopPoll(); stopOrgaPoll();
   ui.print = null; closeSheet();
   const r = parseRoute();
   const needsSite = ["player", "classement", "calendrier", "reglement", "live", "orga", "r", "plan", "stats", "fiche", "etape4"].includes(r.kind);
@@ -664,10 +735,12 @@ async function route() {
     if (getCode()) {
       try {
         const { ok, data } = await api("/" + encodeURIComponent(d.id));
+        if (ok && data.doc) syncBase = structuredClone(data.doc);
         if (ok && data.doc && (data.doc.meta?.updated || 0) > (d.meta?.updated || 0)) {
           doc = normalizeDoc(data.doc); store.save(doc);
         } else schedulePush();
       } catch { ui.cloud = "offline"; }
+      startOrgaPoll(d.id);
     }
   } else if (r.kind === "r" && r.a) {
     try { doc = normalizeDoc(await decodeDoc(r.a)); readOnly = true; ui.page = "public"; ui.tab = ["poules", "tableau", "classement", "documents", "reglement"].includes(r.b) ? r.b : "classement"; if (r.div) ui.div = r.div; }
@@ -718,6 +791,7 @@ function render() {
   if (fsel) { const f = document.querySelector(fsel); if (f) { f.focus({ preventScroll: true }); if (selRange && f.setSelectionRange) { try { f.setSelectionRange(selRange[0], selRange[1]); } catch (e) {} } } }
   keep.forEach(([k, l, t]) => { const el = document.querySelector(`[data-keep-scroll="${k}"]`); if (el) { el.scrollLeft = l; el.scrollTop = t; } });
   keepOpen.forEach(([k, o]) => { const el = document.querySelector(`details[data-keep-open="${k}"]`); if (el) el.open = o; });
+  if (ui.scrollTo) { const el = document.getElementById(ui.scrollTo); if (el) { ui.scrollTo = null; setTimeout(() => el.scrollIntoView({ block: "center" }), 60); } }
   afterRender();
 }
 function afterRender() {
@@ -1561,7 +1635,7 @@ function poolCard(p, unassigned) {
       const sc = C.scoreOf(m.s, m.forfeit, C.rulesOf(cur(), "pool"));
       const wa = sc && sc.winner === "A", wb = sc && sc.winner === "B";
       const st = matchState(m);
-      return `<div class="pm ${st}${orgaE4() ? " orga-e4" : ""}">
+      return `<div class="pm ${st}${orgaE4() ? " orga-e4" : ""}" id="pm-${esc(m.id)}">
         <div class="pm-top"><span class="st">${st === "live" ? `<span class="pulse"></span>` : ""} ${stateLabel(st)}</span>
         <span class="muted">Match ${i + 1}${m.time ? " · " + esc(m.time) : ""}${m.ref ? " · arb. " + L(m.ref) : ""}${m.forfeit ? ` · <b class="warn">forfait ${m.forfeit === "A" ? L(m.a) : L(m.b)}</b>` : ""}</span>
         ${orgaE4() ? courtBadge(m.court || "", "") : ""}
@@ -2405,7 +2479,7 @@ function renderPlanningCard() {
     waves.forEach((w) => (w.ids || []).forEach((id) => {
       const p = Estime.plannedOfMatch(doc, div, id);
       const note = p.unwritten && p.source !== "orga" ? "pas d'horaire sur la feuille" : (p.source === "louis" ? "feuille de Louis" : p.source === "orga" ? "saisi" : p.source === "auto" ? "recalculé" : "");
-      lines.push(`<tr><td>${div === "F" ? "F" : "H"} M${id}</td><td><input class="num" style="width:5.4rem" data-ch="plan-match" data-div="${div}" data-id="${id}" value="${esc(p.min != null ? Estime.fmtMin(p.min) : "")}" placeholder="—" aria-label="Horaire ${div} M${id}"></td><td class="muted small">${esc(note)}</td></tr>`);
+      lines.push(`<tr><td>${div === "F" ? "F" : "H"} M${id}</td><td><input class="num" style="width:5.4rem" data-ch="plan-match" data-div="${div}" data-id="${id}" value="${esc(p.min != null ? Estime.fmtMin(p.min) : "")}" placeholder="hh:mm" aria-label="Horaire ${div} M${id}"></td><td class="muted small">${esc(note)}</td></tr>`);
     }));
     return lines.join("");
   };
@@ -2580,7 +2654,7 @@ function planningSheet() {
     const lines = [];
     waves.forEach((w) => (w.ids || []).forEach((id) => {
       const p = Estime.plannedOfMatch(doc, div, id);
-      const clock = p.min != null ? Estime.fmtMin(p.min) : "—";
+      const clock = p.min != null ? Estime.fmtMin(p.min) : "à fixer";
       const note = p.unwritten && p.source !== "orga" ? "pas d'horaire sur la feuille" : (p.source === "louis" ? "feuille de Louis" : p.source === "orga" ? "saisi" : p.source === "auto" ? "recalculé" : "");
       lines.push(`<tr><td>${div === "F" ? "F" : "H"} M${id}</td><td class="c">${esc(clock)}</td><td>${esc(note)}</td></tr>`);
     }));
@@ -2895,6 +2969,28 @@ function callPanel(item, { kicker, court, live } = {}) {
     ${ref ? `<p class="cd-call-ref">Arbitrage : ${esc(ref)}</p>` : ""}
   </div>`;
 }
+function freeCourtE4(c, g) {
+  const lab = (dv) => (dv === "F" ? "femmes" : "hommes");
+  const short = (it) => `${esc(C.callName(cur(doc, it.div), it.a))} contre ${esc(C.callName(cur(doc, it.div), it.b))}`;
+  const mains = c.gender ? [c.gender] : ["M", "F"];
+  const main = mains.map((dv) => {
+    // Une finale ou petite finale se propose d'abord sur son terrain prévu, s'il est libre.
+    const it = Conducteur.launchableFor(doc, dv, 12).find((x) => { if (!Conducteur.isFinalItem(x)) return true; const sc = Conducteur.suggestCourt(doc, x); return !sc || sc === c.court; });
+    if (!it) return `<p class="muted small">Aucun match ${lab(dv)} prêt à lancer ici.</p>`;
+    return `<p class="small cd-free-names">${orgaTeamHTML(cur(doc, it.div), it.a, "", false)}<span class="cd-call-x"> contre </span>${orgaTeamHTML(cur(doc, it.div), it.b, "", false)}</p>
+      <button class="b" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(c.court)}">Lancer ${esc(it.label)} (${it.div === "F" ? "F" : "H"}) ici</button>`;
+  }).join("");
+  let cross = "";
+  if (c.gender) {
+    const od = c.gender === "F" ? "M" : "F";
+    const list = Conducteur.launchableFor(doc, od, 8);
+    cross = `<details class="cd-cross" data-keep-open="cd-cross-${esc(c.court)}"><summary class="b sm sec">Lancer un match ${lab(od)} ici</summary>
+      <div class="cd-cross-list">${list.length ? list.map((it) => `<button class="b sm sec" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(c.court)}">${esc(it.label)} : ${short(it)}</button>`).join("") : `<p class="muted small">Aucun match ${lab(od)} prêt à lancer.</p>`}</div></details>`;
+  }
+  return `<article class="cd-court free ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3>
+    <p class="ok-msg">Libre</p><p class="muted small">${c.gender ? `Réservé aux ${lab(c.gender)}` : "Hommes ou femmes"}</p>
+    ${main}${cross}</article>`;
+}
 function tabConducteur() {
   if (!readOnly && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
     try {
@@ -2915,38 +3011,49 @@ function tabConducteur() {
     const g = c.gender ? (c.gender === "F" ? "F" : "H") : "H/F";
     const sug = sugg.find((s) => s.court === c.court);
     const gNote = sug && sug.otherGender ? `<p class="muted small">Prévu ${g}, aussi proposable (libre).</p>` : "";
+    if (c.state === "free" && E4B.isE4(doc)) return freeCourtE4(c, g);
     if (c.state === "free") {
-      const fitE4 = !E4B.isE4(doc) || !prop.launchable || Conducteur.courtFitsDiv(doc, c.court, prop.launchable.div);
-      if (!fitE4) return `<article class="cd-court free other-gender ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3><p class="ok-msg">Libre</p><p class="muted small">Réservé aux ${c.gender === "F" ? "femmes" : "hommes"}.</p></article>`;
       return `<article class="cd-court free ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3><p class="ok-msg">Libre</p>${gNote}
         ${prop.launchable ? `<button class="b" data-act="cd-launch" data-key="${esc(prop.launchable.key)}" data-court="${esc(c.court)}">Lancer ${esc(prop.launchable.label)} ici</button>` : ""}</article>`;
     }
     const it = c.item;
     return `<article class="cd-court live ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3>
       <p><span class="pulse"></span> <b>En cours</b> : ${orgaE4() && it && it.a ? `${esc(it.label || "")} (${it.div === "F" ? "F" : "H"}) : ${orgaTeamHTML(cur(doc, it.div), it.a, "", false)} contre ${orgaTeamHTML(cur(doc, it.div), it.b, "", false)}` : esc(Conducteur.describeItem(doc, it))}</p>
-      <div class="row mt"><button class="b" data-act="cd-finish" data-court="${esc(c.court)}">Terminé</button></div>
+      <div class="row mt"><button class="b" data-act="cd-finish" data-court="${esc(c.court)}">Terminé</button>${it && it.key ? `<button class="b sec" data-act="cd-score" data-key="${esc(it.key)}">Saisir le score</button>` : ""}</div>
     </article>`;
   }).join("");
   let otherBlock = "";
   if (E4B.isE4(doc)) {
     const freeAll = snap.filter((c) => c.state === "free");
-    const rows = upcoming.filter((it) => !Conducteur.whyBlocked(doc, it)).slice(0, 12).map((it) => {
+    const rows = [...Conducteur.launchableFor(doc, "M", 6), ...Conducteur.launchableFor(doc, "F", 6)].map((it) => {
       const others = freeAll.filter((c) => !Conducteur.courtFitsDiv(doc, c.court, it.div));
       if (!others.length) return "";
       return `<details class="cd-other" data-keep-open="cd-other-${esc(it.key)}"><summary>Autre terrain pour ${esc(it.label)} (${it.div === "F" ? "F" : "H"})</summary><div class="row wrap mt">${others.map((c) => `<button class="b sm sec" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(c.court)}">Terrain ${esc(c.court)}</button>`).join("")}</div></details>`;
     }).join("");
     if (rows) otherBlock = `<div class="card cd-other-card"><h2>Autre terrain</h2><p class="muted small">Pour se réorganiser, on peut lancer un match sur un terrain libre de l'autre catégorie.</p>${rows}</div>`;
   }
-  const queue = upcoming.map((it, i) => {
+  const queueLi = (it, first) => {
     const blocked = Conducteur.whyBlocked(doc, it);
-    const first = i === 0;
+    let act = "";
+    if (!blocked && !E4B.isE4(doc)) act = `<button class="b sm" data-act="cd-launch" data-key="${esc(it.key)}">${first ? "Lancer" : "Lancer (option)"}</button>`;
+    else if (!blocked) {
+      const sc = Conducteur.suggestCourt(doc, it);
+      const freeAll = snap.filter((c) => c.state === "free" && c.court !== sc);
+      act = `<div class="cd-q-act">${sc ? `<button class="b sm" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(sc)}">Lancer sur le terrain ${esc(sc)}</button>` : ""}
+        ${freeAll.length ? `<details class="cd-pick" data-keep-open="cd-pick-${esc(it.key)}"><summary class="b sm sec">${sc ? "Autre terrain" : "Lancer : choisir le terrain"}</summary><div class="row wrap mt">${freeAll.map((c) => `<button class="b sm sec" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(c.court)}">Terrain ${esc(c.court)}</button>`).join("")}</div></details>` : (sc ? "" : `<span class="muted small">Aucun terrain libre</span>`)}</div>`;
+    }
     return `<li class="${blocked ? "blocked" : "ok"} ${first ? "next" : ""}">
       <div><b>${esc(it.label)}</b> <span class="muted">${it.div === "F" ? "F" : "H"}</span><br>
       <span class="small">${orgaE4() ? `<span class="orga-q">${orgaTeamHTML(cur(doc, it.div), it.a, "", false)}<span class="cd-call-x"> contre </span>${orgaTeamHTML(cur(doc, it.div), it.b, "", false)}</span>${courtBadge(it.court || "", "")}` : `${esc(Conducteur.describeItem(doc, it))}${it.court ? " · Terrain " + esc(it.court) : ""}`}${(() => { const est = Estime.estimateForItem(estMap, it); const lab = etaText(est); return lab ? ` · <span class="eta">${esc(lab)}</span>` : ""; })()}</span>
       ${blocked ? `<br><span class="warn small">${esc(blocked)}</span>` : ""}</div>
-      ${blocked ? "" : `<button class="b sm" data-act="cd-launch" data-key="${esc(it.key)}">${first ? "Lancer" : "Lancer (option)"}</button>`}
+      ${act}
     </li>`;
-  }).join("") || "<li>Tous les matchs sont lancés ou terminés.</li>";
+  };
+  const queueOf = (list) => list.map((it, i) => queueLi(it, i === 0)).join("") || "<li>Tous les matchs sont lancés ou terminés.</li>";
+  const pendingOf = (div) => q.filter((x) => x.div === div && !x.skip && x.status !== "done" && x.status !== "bye" && x.status !== "live").slice(0, 8);
+  const queueHTML = E4B.isE4(doc)
+    ? `<h3>Hommes</h3><ul class="cd-queue">${queueOf(pendingOf("M"))}</ul><h3>Femmes</h3><ul class="cd-queue">${queueOf(pendingOf("F"))}</ul>`
+    : `<ul class="cd-queue">${queueOf(upcoming)}</ul>`;
   const genderRow = cd.courts.filter((t) => t !== "7").map((t, i) => {
     const g = Conducteur.courtGender(cd, t) || "";
     return `<label class="cd-g">Terrain <input class="num" data-ch="cd-rename" data-i="${i}" value="${esc(t)}" aria-label="Nom du terrain"><select data-ch="cd-gender" data-court="${esc(t)}" aria-label="Catégorie du terrain ${esc(t)}">
@@ -2962,11 +3069,15 @@ function tabConducteur() {
     interactive: true,
     genderOf: (id) => Conducteur.courtGender(cd, id),
   });
-  return `${renderCdAlert()}
+  return `
   <div class="card cd-call-card"><h2>Annonce au micro</h2>
     <p class="muted small">À l'annonce : les prénoms (initiale du nom si le prénom est en double dans le tableau). Les classements officiels restent en nom + prénom.</p>
     ${snap.filter((c) => c.state === "live").map((c) => callPanel(c.item, { kicker: "En cours", court: c.court, live: true })).join("")}
-    ${prop.launchable ? callPanel(prop.launchable, { kicker: "Prochain appel", court: (Conducteur.suggestCourt(doc, prop.launchable) || "") }) : (snap.some((c) => c.state === "live") ? "" : `<p class="muted">Aucun match à annoncer pour le moment.</p>`)}
+    ${E4B.isE4(doc) ? (() => {
+      const calls = ["M", "F"].map((dv) => Conducteur.launchableFor(doc, dv, 1)[0]).filter(Boolean);
+      if (!calls.length) return snap.some((c) => c.state === "live") ? "" : `<p class="muted">Aucun match à annoncer pour le moment.</p>`;
+      return calls.map((it) => callPanel(it, { kicker: `Prochain appel ${it.div === "F" ? "femmes" : "hommes"}`, court: (Conducteur.suggestCourt(doc, it) || "") })).join("");
+    })() : (prop.launchable ? callPanel(prop.launchable, { kicker: "Prochain appel", court: (Conducteur.suggestCourt(doc, prop.launchable) || "") }) : (snap.some((c) => c.state === "live") ? "" : `<p class="muted">Aucun match à annoncer pour le moment.</p>`))}
   </div>
   <div class="cd-courts">${courts}</div>
   ${otherBlock}
@@ -2976,7 +3087,7 @@ function tabConducteur() {
     ${otherFree.length && prop.launchable ? `<p>Aussi libre : ${otherFree.map((s) => "terrain " + s.court + " (prévu " + (s.gender === "F" ? "F" : "H") + ")").join(", ")}, tu peux y lancer ce match.</p>` : ""}
   </div>
   <div class="card"><h2>File d'attente</h2>
-    <ul class="cd-queue">${queue}</ul>
+    ${queueHTML}
   </div>
   <details class="card cd-settings" data-keep-open="cd-settings"><summary><h2>Réglages des terrains et du plan</h2></summary>
     <p class="muted small">Défaut : terrains 1-2-3 hommes, 4-5-6 femmes. ${E4B.isE4(doc) ? "Les matchs hommes sont proposés sur les terrains 1, 2, 3 et le 7 (si activé), les matchs femmes sur les terrains 4, 5, 6 et le 7 (si activé). Pour se réorganiser, « Autre terrain » permet de lancer un match sur un terrain libre de l'autre catégorie. Finales : hommes sur le 1, femmes sur le 4. Petites finales : hommes sur le 2, femmes sur le 5." : "Tu peux lancer tout match sur tout terrain libre, les suggestions seulement guident (y compris un terrain de l'autre tableau s'il est libre). Finales et petites finales : terrains 1 et 4 (contre-jour), modifiables."} File : poules F puis H, puis M1 F, M1 H… Alertes « terrain libre » : locales, sur cet appareil.</p>
@@ -3128,7 +3239,28 @@ const actions = {
   "pt-remove": (_, el) => commit((d) => { const t = d.teams[el.dataset.id]; const pid = t.poolId; delete t.poolId; for (const [id, m] of Object.entries(d.matches)) if (m.poolId === pid && (m.a === t.id || m.b === t.id)) delete d.matches[id]; }),
   "pm-del": (_, el) => commit((d) => delete d.matches[el.dataset.id]),
   "pm-add": (_, el) => { const pid = el.dataset.id, a = document.getElementById("nm-a-" + pid).value, b = document.getElementById("nm-b-" + pid).value; if (!a || !b || a === b) return toast("Choisis deux équipes différentes"); commit((d) => { d.matches[C.uid("m")] = { poolId: pid, a, b, s: [], order: nextOrder(Object.fromEntries(Object.entries(d.matches).filter(([, m]) => m.poolId === pid))) }; }); },
-  "pm-live": (_, el) => commit((d) => { const m = d.matches[el.dataset.id]; if (m) m.live = !m.live; }),
+  "pm-live": (_, el) => {
+    if (doc && E4B.isE4(doc)) {
+      const key = `pool:${ui.div}:${el.dataset.id}`;
+      const cd = Conducteur.ensureConducteur(doc);
+      const onCourt = Object.entries(cd.live || {}).find(([, l]) => l && l.key === key);
+      if (onCourt) {
+        Conducteur.finishOnCourt(doc, onCourt[0]);
+        store.save(doc); ui.savedAt = Date.now(); schedulePush(); render();
+        return toast(`Direct arrêté, terrain ${onCourt[0]} libéré`);
+      }
+      const it = findQueueItem(key);
+      const m = cur().matches[el.dataset.id];
+      if (it && m && !m.live) {
+        const court = Conducteur.suggestCourt(doc, it);
+        if (court && !Conducteur.whyBlocked(doc, it)) {
+          const res = Conducteur.launchMatch(doc, it, court);
+          if (res.ok) { store.save(doc); ui.savedAt = Date.now(); schedulePush(); render(); return toast(`${it.label} lancé sur le terrain ${res.court}`); }
+        }
+      }
+    }
+    commit((d) => { const m = d.matches[el.dataset.id]; if (m) m.live = !m.live; });
+  },
   "bm-live": (v) => commit((d) => { d.bracket.info = d.bracket.info || {}; const info = d.bracket.info[+v] || {}; info.live = !info.live; d.bracket.info[+v] = info; }),
   "code-forget": () => { setCode(""); ui.cloud = null; ui.codeOk = false; toast("Code oublié sur cet appareil"); fetchSite().then(route); },
   "access-open": () => saveAccess({ open: true }),
@@ -3156,17 +3288,31 @@ const actions = {
   "cd-launch": (_, el) => {
     const item = findQueueItem(el.dataset.key);
     if (!item) return toast("Match introuvable");
-    const res = Conducteur.launchMatch(doc, item, el.dataset.court || Conducteur.suggestCourt(doc, item));
+    const court = el.dataset.court || Conducteur.suggestCourt(doc, item);
+    if (!court) return toast("Aucun terrain libre de cette catégorie : choisis un terrain dans la liste.");
+    const res = Conducteur.launchMatch(doc, item, court);
     if (!res.ok) return toast(res.error);
     store.save(doc); ui.savedAt = Date.now(); schedulePush(); ui.cdAlert = null;
     toast(`${item.label} lancé sur le terrain ${res.court}`);
     render();
   },
   "cd-finish": (_, el) => {
+    const live = (Conducteur.ensureConducteur(doc).live || {})[el.dataset.court];
     const res = Conducteur.finishOnCourt(doc, el.dataset.court);
     if (!res.ok) return toast(res.error);
     if (res.alert) fireConducteurAlert(res.alert);
     store.save(doc); ui.savedAt = Date.now(); schedulePush(); render();
+    const it = live && findQueueItem(live.key);
+    if (it && it.status !== "done") toast(`Terrain ${res.court} libéré. Score de ${it.label} (${it.div === "F" ? "F" : "H"}) pas encore saisi : le match revient dans la file.`);
+  },
+  "cd-score": (_, el) => {
+    const it = findQueueItem(el.dataset.key);
+    if (!it) return toast("Match introuvable");
+    ui.div = it.div;
+    if (it.phase === "bracket" && E4B.isE4(doc)) { render(); openE4Sheet(it.id); return; }
+    if (it.phase === "bracket") { location.hash = `#/t/${doc.id}/tableau/${it.div}`; return; }
+    ui.scrollTo = `pm-${it.id}`;
+    location.hash = `#/t/${doc.id}/poules/${it.div}`;
   },
   "remote-open": (_, el) => {
     const id = el.dataset.id;
@@ -3201,12 +3347,17 @@ const actions = {
     if (!doc || readOnly) return highlightCourt(court);
     const cd = Conducteur.ensureConducteur(doc);
     if (cd.live[court]) return highlightCourt(court);
-    const prop = Conducteur.nextProposal(doc);
-    if (!prop.launchable) return highlightCourt(court);
-    const res = Conducteur.launchMatch(doc, prop.launchable, court);
+    let pick = Conducteur.nextProposal(doc).launchable;
+    if (E4B.isE4(doc)) {
+      const g = Conducteur.courtGender(cd, court);
+      const cands = (g ? [g] : ["M", "F"]).map((dv) => Conducteur.launchableFor(doc, dv, 1)[0]).filter(Boolean).sort((a, b) => a.seq - b.seq);
+      pick = cands[0] || null;
+    }
+    if (!pick) return highlightCourt(court);
+    const res = Conducteur.launchMatch(doc, pick, court);
     if (!res.ok) return toast(res.error);
     store.save(doc); ui.savedAt = Date.now(); schedulePush(); ui.cdAlert = null;
-    toast(`${prop.launchable.label} lancé sur le terrain ${res.court}`);
+    toast(`${pick.label} lancé sur le terrain ${res.court}`);
     highlightCourt(court);
   },
   "plan-reset": () => {

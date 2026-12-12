@@ -1,4 +1,4 @@
-/** Conducteur de jeu — attribution des terrains, file d'attente, prochain match. */
+/** Conducteur de jeu : attribution des terrains, file d'attente, prochain match. */
 import * as C from "./core.mjs";
 import { isE4, resolveE4, E4_MATCHES, e4Label } from "./e4bracket.mjs";
 import { usesLouis, louisSpec, matchTerrain, setLouisTerrain, formatRefLabel, effectiveRef } from "./louis-brackets.mjs";
@@ -283,6 +283,13 @@ export function nextProposal(doc) {
   if (!reason) return { strict, launchable: strict, blockedReason: null, queue: q };
   const launchable = q.find((x) => !whyBlocked(doc, x)) || null;
   return { strict, launchable, blockedReason: reason, queue: q };
+}
+
+/** Prochains matchs lançables d'une catégorie, dans l'ordre de la file. */
+export function launchableFor(doc, div, limit = 99) {
+  return fullQueue(doc)
+    .filter((x) => x.div === div && !x.skip && x.status !== "done" && x.status !== "bye" && x.status !== "live" && !whyBlocked(doc, x))
+    .slice(0, limit);
 }
 
 export function freeCourts(doc, { div, any = true } = {}) {
