@@ -696,3 +696,8 @@ th{font-size:.76rem}
 .pm.orga-e4 .orga-player{overflow-wrap:break-word;font-size:1rem}
 }
 .orga-player{overflow-wrap:break-word}
+
+.pm-body.pm-split{display:flex;flex-direction:column;gap:.4rem}
+.pm-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:center}
+.pm-line .sets{display:flex;flex-direction:row;gap:.25rem}
+.pm-line .tn{text-align:left}

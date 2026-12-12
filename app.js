@@ -1198,7 +1198,7 @@ function tabInscriptions() {
     const lab = inscriptionLabel(db, p);
     const editingThis = ui.editPair === p.id;
     return `<li class="${editingThis ? "pair-edit" : ""}"><span class="num-badge">${i + 1}</span>
-      <span class="grow"><b>${esc(lab)}</b><br><span class="muted small">${esc(p.nameA || personName(db.players[p.a]))} · ${esc(p.nameB || personName(db.players[p.b]))}</span></span>
+      <span class="grow"><b>${esc(lab)}</b>${orgaE4() ? "" : `<br><span class="muted small">${esc(p.nameA || personName(db.players[p.a]))} · ${esc(p.nameB || personName(db.players[p.b]))}</span>`}</span>
       ${readOnly ? "" : `${editingThis ? `<button class="icon" data-act="pair-cancel">Annuler</button>` : `<button class="icon" data-act="pair-edit" data-id="${p.id}" aria-label="Modifier">✎</button>`}
       ${ui.armed === "delinspair:" + p.id ? `<button class="icon armed" data-act="inspair-del" data-id="${p.id}">Suppr.?</button>` : `<button class="icon" data-act="arm" data-v="delinspair:${p.id}" aria-label="Supprimer">✕</button>`}`}</li>`;
   };
@@ -1301,6 +1301,16 @@ function tabTeams() {
 }
 
 // ---------- Onglet Poules ----------
+function setInputsSide(kind, id, sets, rules, dis, side) {
+  const r = C.asRules(rules);
+  const rows = C.setSlots(r);
+  let h = "";
+  for (let i = 0; i < rows; i++) {
+    const v = (sets && sets[i] && sets[i][side] != null) ? sets[i][side] : "";
+    h += `<span class="set"><input class="num" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" type="number" min="0" max="99" data-ch="${kind}-set" data-id="${id}" data-i="${i}" data-side="${side}" value="${esc(v)}" placeholder="–" ${dis ? "disabled" : ""} aria-label="Set ${i + 1} équipe ${side === 0 ? "A" : "B"}, cible ${C.setTarget(r, i)}"></span>`;
+  }
+  return h;
+}
 function setInputs(kind, id, sets, rules, dis) {
   const r = C.asRules(rules);
   const rows = C.setSlots(r);
@@ -1382,7 +1392,7 @@ function collectBoard(view, key) {
       const sc = C.scoreOf(m.s, m.forfeit, poolR);
       const state = sc ? "done" : (m.live ? "live" : "next");
       items.push({
-        state, a: C.callName(view, m.a), b: C.callName(view, m.b),
+        state, teamA: m.a, teamB: m.b, a: C.callName(view, m.a), b: C.callName(view, m.b),
         wa: sc && sc.winner === "A", wb: sc && sc.winner === "B",
         score: fmtScoreSets(m), label: tag + " · Poule " + p.name, court: m.court || p.court, time: m.time, order: m.order ?? 0, key: key + "-p-" + m.id, qKey: "pool:" + key + ":" + m.id, div: key, doneAt: m.doneAt || 0,
       });
@@ -1449,7 +1459,7 @@ function compactBoard() {
   const live = items.filter((x) => x.state === "live");
   const next = items.filter((x) => x.state === "next").slice(0, 2);
   if (!live.length && !next.length) return "";
-  return `<details class="card live-mini" data-keep-open="live-mini" ${live.length ? "open" : ""}><summary><b>${live.length ? `${live.length} en cours` : "Rien en cours"}</b> ${next.length ? ` · à suivre : ${esc(next[0].a)} – ${esc(next[0].b)}` : ""}</summary>
+  return `<details class="card live-mini" data-keep-open="live-mini" ${live.length ? "open" : ""}><summary><b>${live.length ? `${live.length} en cours` : "Rien en cours"}</b> ${next.length ? ` · à suivre : ${orgaE4() && next[0].teamA ? `${esc(teamFullName(cur(doc, next[0].div), next[0].teamA))} contre ${esc(teamFullName(cur(doc, next[0].div), next[0].teamB))}` : `${esc(next[0].a)} – ${esc(next[0].b)}`}` : ""}</summary>
     <div class="mc-list">${live.concat(next).map(boardCard).join("")}</div></details>`;
 }
 const PLAN_IMG_KEY = (id) => `lmbv:${VER}:planimg:${id}`;
@@ -1549,9 +1559,12 @@ function poolCard(p, unassigned) {
         <span class="muted">Match ${i + 1}${m.time ? " · " + esc(m.time) : ""}${m.ref ? " · arb. " + L(m.ref) : ""}${m.forfeit ? ` · <b class="warn">forfait ${m.forfeit === "A" ? L(m.a) : L(m.b)}</b>` : ""}</span>
         ${orgaE4() ? courtBadge(m.court || "", "") : ""}
         ${readOnly ? "" : `${sc ? "" : `<button class="b sm ${m.live ? "armed" : "sec"}" data-act="pm-live" data-id="${m.id}">${m.live ? "Arrêter le direct" : "En cours"}</button>`}`}</div>
-        <div class="pm-body"><span class="tn ${wa ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.a, L(m.a), false) : `<b>${L(m.a)}</b> ${esc(C.shortName(cur(), m.a))}`}</span>
+        ${orgaE4() && !readOnly ? `<div class="pm-body pm-split">
+          <div class="pm-line"><span class="tn ${wa ? "w" : ""}">${orgaTeamHTML(cur(), m.a, L(m.a), false)}</span><span class="sets">${setInputsSide("pm", m.id, m.s, C.rulesOf(cur(), "pool"), !!m.forfeit, 0)}</span></div>
+          <div class="pm-line"><span class="tn ${wb ? "w" : ""}">${orgaTeamHTML(cur(), m.b, L(m.b), false)}</span><span class="sets">${setInputsSide("pm", m.id, m.s, C.rulesOf(cur(), "pool"), !!m.forfeit, 1)}</span></div>
+        </div>` : `<div class="pm-body"><span class="tn ${wa ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.a, L(m.a), false) : `<b>${L(m.a)}</b> ${esc(C.shortName(cur(), m.a))}`}</span>
           <span class="sets">${readOnly ? `<b class="score-read">${sc ? (m.forfeit ? "forfait" : esc(C.fmtSets(m.s).replace(/-/g, "–"))) : "–"}</b>` : setInputs("pm", m.id, m.s, C.rulesOf(cur(), "pool"), !!m.forfeit)}</span>
-          <span class="tn r ${wb ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.b, L(m.b), true) : `${esc(C.shortName(cur(), m.b))} <b>${L(m.b)}</b>`}</span></div>
+          <span class="tn r ${wb ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.b, L(m.b), true) : `${esc(C.shortName(cur(), m.b))} <b>${L(m.b)}</b>`}</span></div>`}
         ${readOnly ? "" : `<details class="pm-more" data-keep-open="pm-${m.id}" ${m.forfeit ? "open" : ""}><summary>Heure, forfait, supprimer</summary><div class="pm-more-in">
           <label class="f">Heure<input class="time" data-ch="pm-time" data-id="${m.id}" value="${esc(m.time || "")}" placeholder="ex. 11:30" aria-label="Heure"></label>
           <label class="f">Forfait<select class="ff" data-ch="pm-ff" data-id="${m.id}" aria-label="Forfait"><option value="">Pas de forfait</option><option value="A" ${m.forfeit === "A" ? "selected" : ""}>Forfait ${L(m.a)}</option><option value="B" ${m.forfeit === "B" ? "selected" : ""}>Forfait ${L(m.b)}</option></select></label>
