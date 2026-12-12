@@ -100,9 +100,15 @@ export function renderEtape4Main(esc, div) {
     <h2>${esc(ETAPE4.title)} · ${nom}</h2>
     <p>${esc(ETAPE4.place)}</p>
     <div class="e4-chips"><span class="e4-chip">Terrains ${esc(ETAPE4.courts[div])}</span><span class="e4-chip">3 poules de 4 équipes</span><span class="e4-chip">Poules : 1 set de 21 points</span></div>
+    <p class="e4-live"><a class="b sm" href="/live/etape-4">Suivre les scores en direct</a></p>
     <p class="e4-rules">Victoire = 2 pts, défaite = 1 pt, forfait = 0. Égalité de points : ratio de points, puis confrontation directe. L'arbitre est une équipe de la même poule. Le numéro de chaque équipe est son rang fixé par l'organisation pour l'étape 4.</p>
   </div>
   <h2 class="e4-h">Poules</h2>
   <div class="e4-pools">${pools}</div>
   ${bracketSection(esc)}`;
+}
+
+/** Tableau final seul, pour l'onglet Tableau du direct de l'étape 4. */
+export function renderEtape4Bracket(esc) {
+  return bracketSection(esc) + '<p class="muted small"><a href="/etape-4">Voir la page de l\'étape (poules, matchs, tableau)</a></p>';
 }

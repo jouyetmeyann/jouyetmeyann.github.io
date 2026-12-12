@@ -253,6 +253,13 @@ function itemTimes(doc, item) {
 
 /** Carte des heures estimées pour tous les matchs (poules + tableau), calculée à partir du plan et de l'avancement réel. */
 export function estimateMap(doc, now = Date.now()) {
+  // Étape 4 : tant qu'aucun score n'est saisi et qu'aucune heure de départ n'est fixée, pas d'heure inventée.
+  if (doc && doc.meta && doc.meta.customBracket === "etape4" && !(doc.meta.planning && doc.meta.planning.poolStart)) {
+    const divs = Object.values(doc.divisions || {});
+    const scored = (x) => Array.isArray(x) ? x.some(scored) : !!(x && typeof x === "object" && ((Array.isArray(x.s) && x.s.length) || Object.values(x).some(scored)));
+    const started = divs.some((d) => scored(d.matches));
+    if (!started) return {};
+  }
   if (!doc) return {};
   const plan = planningOf(doc);
   const q = Conducteur.fullQueue(doc) || [];

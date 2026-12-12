@@ -1240,7 +1240,7 @@ function renderTournament() {
     <nav class="tabs" aria-label="Sections de l'étape">${tabs.map(([k, l]) => `<button data-act="tab" data-v="${k}" class="${ui.tab === k ? "on" : ""}">${l}</button>`).join("")}</nav>
   </div></header>
   <main class="wrap">
-    ${ui.page === "live" ? `<div class="banner live-banner"><span class="pulse" aria-hidden="true"></span> Résultats en direct — mise à jour automatique.</div>` : (readOnly ? `<div class="banner">Résultats officiels — lecture seule.</div>` : (isDraft(doc) ? `<div class="banner">Brouillon — cette étape n'est pas visible des joueuses et joueurs sur /live. <button type="button" class="b sm" data-act="live-publish">Publier en direct</button></div>` : ""))}
+    ${ui.page === "live" ? `<div class="banner live-banner"><span class="pulse" aria-hidden="true"></span> Résultats en direct, mise à jour automatique.</div>` : (readOnly ? `<div class="banner">Résultats officiels, lecture seule.</div>` : (isDraft(doc) ? `<div class="banner">Brouillon : cette étape n'est pas visible des joueuses et joueurs sur /live. <button type="button" class="b sm" data-act="live-publish">Publier en direct</button></div>` : ""))}
     ${!readOnly ? renderCdAlert() : ""}
     ${!readOnly && !getCode() ? `<div class="banner">Pour publier les scores en direct, enregistre le code organisateur (accueil organisateur).</div>` : ""}
     ${ui.tab === "inscriptions" ? tabInscriptions() : ui.tab === "equipes" ? tabTeams() : ui.tab === "poules" ? tabPools() : ui.tab === "tableau" ? tabBracket() : ui.tab === "conducteur" ? tabConducteur() : ui.tab === "classement" ? tabRanking() : ui.tab === "modalites" ? tabModalites() : ui.tab === "reglement" ? tabReglement() : tabDocs()}
@@ -1713,6 +1713,7 @@ function bracketSheet(interactive) {
   </div>`;
 }
 function tabBracket() {
+  if (doc && doc.meta && doc.meta.customBracket === "etape4") return Etape4.renderEtape4Bracket(esc);
   if (Louis.usesLouis(cur())) return tabLouisBracket();
   const teams = C.teamsOf(cur()), seeds = cur().bracket.seeds || [];
   const used = new Set(seeds.filter(Boolean));

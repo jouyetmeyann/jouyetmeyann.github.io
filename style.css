@@ -633,3 +633,4 @@ th{font-size:.76rem}
 .e4-match.fin .mid{background:#b8860b}
 .e4-match.semi{border-color:#b9bff0}
 @media(min-width:760px){.e4-rows{max-width:72rem}.e4-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.e4-match{padding:.6rem .7rem}.e4-slot{font-size:.88rem}}
+.e4-live{margin:.7rem 0 .2rem}.e4-live .b{background:#f0c800;color:#252C7A;text-decoration:none}
