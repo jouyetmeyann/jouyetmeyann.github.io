@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lance les vérifications du site avant chaque commit.
+# Activation (une fois par copie du dépôt) : git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+node .github/scripts/check.mjs || {
+  echo "Commit refusé : corriger les erreurs ci-dessus."
+  exit 1
+}
