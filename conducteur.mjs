@@ -4,6 +4,18 @@ import { isE4, resolveE4, E4_MATCHES, e4Label } from "./e4bracket.mjs";
 import { usesLouis, louisSpec, matchTerrain, setLouisTerrain, formatRefLabel, effectiveRef } from "./louis-brackets.mjs";
 import { DEFAULT_COURTS, DEFAULT_COURT_GENDER, FINAL_COURTS } from "./plan-site.mjs";
 
+/** Étape 4 : terrains des finales et petites finales, par genre. Pour changer, modifier ces numéros. */
+export const E4_FINAL_COURTS = {
+  M: { final: "1", petite: "2" },
+  F: { final: "4", petite: "5" },
+};
+
+/** Étape 4 : un match ne se propose que sur les terrains de son genre, plus les terrains sans genre (le 7). */
+export function courtFitsDiv(doc, court, div) {
+  const g = courtGender(doc, court);
+  return !g || !div || g === div;
+}
+
 const sameList = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 export function ensureConducteur(doc) {
@@ -312,15 +324,17 @@ export function suggestCourts(doc, item) {
     });
   };
   const side = isFinalItem(item);
+  const e4 = isE4(doc);
   if (side) {
-    const want = side === "petite" ? [FINAL_COURTS.petite, FINAL_COURTS.final] : [FINAL_COURTS.final, FINAL_COURTS.petite];
+    const fc = e4 ? (E4_FINAL_COURTS[div === "F" ? "F" : "M"]) : FINAL_COURTS;
+    const want = side === "petite" ? [fc.petite, fc.final] : [fc.final, fc.petite];
     want.forEach((t) => push(t, { preferred: true, finalDefault: true }));
   }
   if (item.court) push(String(item.court), { preferred: true });
   free.filter((t) => courtGender(cd, t) === div).forEach((t) => push(t, { preferred: true }));
   free.filter((t) => !courtGender(cd, t)).forEach((t) => push(t, { preferred: true }));
-  free.filter((t) => courtGender(cd, t) && courtGender(cd, t) !== div).forEach((t) => push(t, { preferred: false }));
-  return ranked;
+  if (!e4) free.filter((t) => courtGender(cd, t) && courtGender(cd, t) !== div).forEach((t) => push(t, { preferred: false }));
+  return e4 ? ranked.filter((x) => courtFitsDiv(doc, x.court, div)) : ranked;
 }
 
 export function courtSnapshot(doc) {
@@ -393,7 +407,14 @@ export function finishMatch(doc, itemOrKey, { scoresOk } = {}) {
   const item = q.find((x) => x.key === key);
   if (item) assignCourtToMatch(doc, item, item.court || court || "", false);
   const proposal = nextProposal(doc);
-  const next = proposal.launchable;
+  let next = proposal.launchable;
+  let e4NoFit = false;
+  if (court && isE4(doc)) {
+    // Étape 4 : le match proposé doit pouvoir jouer sur ce terrain (même genre, ou terrain 7).
+    const fit = proposal.queue.find((x) => courtFitsDiv(doc, court, x.div) && !whyBlocked(doc, x));
+    if (!fit) e4NoFit = true;
+    next = fit || null;
+  }
   const alert = court ? {
     court,
     next,
@@ -401,9 +422,11 @@ export function finishMatch(doc, itemOrKey, { scoresOk } = {}) {
     blockedReason: proposal.blockedReason,
     text: next
       ? `Terrain ${court} libre → lancer ${next.label} (${teamName(doc, next.div, next.a)} vs ${teamName(doc, next.div, next.b)}${next.ref ? `, arbitre : ${teamName(doc, next.div, next.ref)}` : next.refLabel ? `, ${next.refLabel}` : ""})`
-      : (proposal.strict
+      : (e4NoFit
+        ? `Terrain ${court} libre. Aucun match ${courtGender(doc, court) === "F" ? "femmes" : "hommes"} prêt à lancer sur ce terrain.`
+        : (proposal.strict
         ? `Terrain ${court} libre. ${proposal.strict.label} est le prochain dans l'ordre, mais ${proposal.blockedReason}`
-        : `Terrain ${court} libre. Tous les matchs sont lancés ou terminés.`),
+        : `Terrain ${court} libre. Tous les matchs sont lancés ou terminés.`)),
   } : null;
   return { ok: true, court, alert, proposal };
 }
@@ -424,5 +447,5 @@ export function describeItem(doc, item) {
   const a = teamName(doc, item.div, item.a);
   const b = teamName(doc, item.div, item.b);
   const sex = item.div === "F" ? "F" : "H";
-  return `${item.label} (${sex}) — ${a} vs ${b}`;
+  return `${item.label} (${sex}) : ${a} vs ${b}`;
 }

@@ -1939,7 +1939,9 @@ function courtsStrip() {
     const view = cur(doc, live.div || it.div);
     return `<li class="e4-court busy"><b>Terrain ${esc(c)}</b><span>En cours : ${esc(it.label || "")}</span><small>${esc(C.callName(view, live.a || it.a))} – ${esc(C.callName(view, live.b || it.b))}</small></li>`;
   }).join("");
-  const msg = free.length ? (free.length === 1 ? "1 terrain libre : " : free.length + " terrains libres : ") + free.join(", ") + "." : "Tous les terrains sont occupés.";
+  const freeFor = (dv) => free.filter((c) => Conducteur.courtFitsDiv(doc, c, dv));
+  const part = (lab, list) => lab + " : " + (list.length ? list.join(", ") : "aucun");
+  const msg = free.length ? "Terrains libres, " + part("hommes", freeFor("M")) + " ; " + part("femmes", freeFor("F")) + "." : "Tous les terrains sont occupés.";
   return `<section class="card e4-courts"><h2>Terrains</h2><p class="muted small">${esc(msg)}</p><ul>${chips}</ul></section>`;
 }
 function e4RankingTab(fr, pools) {
@@ -2351,7 +2353,7 @@ function renderPlanningCard() {
   };
   return `<div class="card" id="horaires-plan">
     <h2>Horaires prévus</h2>
-    <p class="muted small">Base : feuilles de Louis (11H30, vagues de 30 min, finales à 16h). Modifiable la veille ou le jour J. Le calcul tient compte des équipes et des terrains ; le direct part de ce plan, puis de l'avancement réel. Demies féminines : pas d'horaire écrit — ne les remplis que si tu les fixes.</p>
+    <p class="muted small">Base : feuilles de Louis (11H30, vagues de 30 min, finales à 16h). Modifiable la veille ou le jour J. Le calcul tient compte des équipes et des terrains ; le direct part de ce plan, puis de l'avancement réel. Demies féminines : pas d'horaire écrit, ne les remplis que si tu les fixes.</p>
     <div class="two">
       <div><label class="f">Début du tableau</label><input type="time" data-ch="plan-start" value="${esc(start)}"></div>
       <div><label class="f">Durée prévue d'un match (min)</label><input class="num" type="number" min="10" max="90" data-ch="plan-dur" value="${plan.durationMin}"></div>
@@ -2854,6 +2856,8 @@ function tabConducteur() {
     const sug = sugg.find((s) => s.court === c.court);
     const gNote = sug && sug.otherGender ? `<p class="muted small">Prévu ${g}, aussi proposable (libre).</p>` : "";
     if (c.state === "free") {
+      const fitE4 = !E4B.isE4(doc) || !prop.launchable || Conducteur.courtFitsDiv(doc, c.court, prop.launchable.div);
+      if (!fitE4) return `<article class="cd-court free other-gender ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3><p class="ok-msg">Libre</p><p class="muted small">Réservé aux ${c.gender === "F" ? "femmes" : "hommes"}.</p></article>`;
       return `<article class="cd-court free ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3><p class="ok-msg">Libre</p>${gNote}
         ${prop.launchable ? `<button class="b" data-act="cd-launch" data-key="${esc(prop.launchable.key)}" data-court="${esc(c.court)}">Lancer ${esc(prop.launchable.label)} ici</button>` : ""}</article>`;
     }
@@ -2863,6 +2867,16 @@ function tabConducteur() {
       <div class="row mt"><button class="b" data-act="cd-finish" data-court="${esc(c.court)}">Terminé</button></div>
     </article>`;
   }).join("");
+  let otherBlock = "";
+  if (E4B.isE4(doc)) {
+    const freeAll = snap.filter((c) => c.state === "free");
+    const rows = upcoming.filter((it) => !Conducteur.whyBlocked(doc, it)).slice(0, 12).map((it) => {
+      const others = freeAll.filter((c) => !Conducteur.courtFitsDiv(doc, c.court, it.div));
+      if (!others.length) return "";
+      return `<details class="cd-other" data-keep-open="cd-other-${esc(it.key)}"><summary>Autre terrain pour ${esc(it.label)} (${it.div === "F" ? "F" : "H"})</summary><div class="row wrap mt">${others.map((c) => `<button class="b sm sec" data-act="cd-launch" data-key="${esc(it.key)}" data-court="${esc(c.court)}">Terrain ${esc(c.court)}</button>`).join("")}</div></details>`;
+    }).join("");
+    if (rows) otherBlock = `<div class="card cd-other-card"><h2>Autre terrain</h2><p class="muted small">Pour se réorganiser, on peut lancer un match sur un terrain libre de l'autre catégorie.</p>${rows}</div>`;
+  }
   const queue = upcoming.map((it, i) => {
     const blocked = Conducteur.whyBlocked(doc, it);
     const first = i === 0;
@@ -2895,6 +2909,7 @@ function tabConducteur() {
     ${prop.launchable ? callPanel(prop.launchable, { kicker: "Prochain appel", court: (Conducteur.suggestCourt(doc, prop.launchable) || "") }) : (snap.some((c) => c.state === "live") ? "" : `<p class="muted">Aucun match à annoncer pour le moment.</p>`)}
   </div>
   <div class="cd-courts">${courts}</div>
+  ${otherBlock}
   <div class="card"><h2>Prochain dans l'ordre</h2>
     ${prop.strict ? `<p>${esc(Conducteur.describeItem(doc, prop.strict))}</p>${prop.blockedReason ? `<p class="warn">${esc(prop.blockedReason)}</p>` : `<p class="ok-msg">Prêt à lancer.</p>`}` : `<p>Plus rien à lancer.</p>`}
     ${prop.launchable && prop.strict && prop.launchable.key !== prop.strict.key ? `<p>Option : lancer ${esc(Conducteur.describeItem(doc, prop.launchable))} (premier match lançable).</p>` : ""}
@@ -2904,7 +2919,7 @@ function tabConducteur() {
     <ul class="cd-queue">${queue}</ul>
   </div>
   <details class="card cd-settings" data-keep-open="cd-settings"><summary><h2>Réglages des terrains et du plan</h2></summary>
-    <p class="muted small">Défaut : terrains 1-2-3 hommes, 4-5-6 femmes. Tu peux lancer tout match sur tout terrain libre — les suggestions seulement guident (y compris un terrain de l'autre tableau s'il est libre). Finales et petites finales : terrains 1 et 4 (contre-jour), modifiables. File : poules F puis H, puis M1 F, M1 H… Alertes « terrain libre » : locales, sur cet appareil.</p>
+    <p class="muted small">Défaut : terrains 1-2-3 hommes, 4-5-6 femmes. ${E4B.isE4(doc) ? "Les matchs hommes sont proposés sur les terrains 1, 2, 3 et le 7 (si activé), les matchs femmes sur les terrains 4, 5, 6 et le 7 (si activé). Pour se réorganiser, « Autre terrain » permet de lancer un match sur un terrain libre de l'autre catégorie. Finales : hommes sur le 1, femmes sur le 4. Petites finales : hommes sur le 2, femmes sur le 5." : "Tu peux lancer tout match sur tout terrain libre, les suggestions seulement guident (y compris un terrain de l'autre tableau s'il est libre). Finales et petites finales : terrains 1 et 4 (contre-jour), modifiables."} File : poules F puis H, puis M1 F, M1 H… Alertes « terrain libre » : locales, sur cet appareil.</p>
     <label class="f">Affectation des terrains (modifiable)</label>
     <div class="cd-genders">${genderRow}</div>
     <label class="row mt"><input type="checkbox" data-ch="cd-7" ${cd.court7 ? "checked" : ""}> Activer le terrain 7 (optionnel, à gauche du 6 sur le plan)</label>

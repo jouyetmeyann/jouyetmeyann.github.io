@@ -656,3 +656,6 @@ th{font-size:.76rem}
 .e4-court small{color:var(--muted);font-weight:600;overflow-wrap:anywhere}
 .e4-podium{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.35rem}
 .e4-podium li{display:flex;gap:.6rem;align-items:center;padding:.3rem .5rem;border-radius:8px;background:#fafcfd;border:1px solid var(--line)}
+.cd-other{margin:.4rem 0}
+.cd-other summary{cursor:pointer;font-size:.86rem;color:var(--muted);font-weight:700}
+.cd-court.other-gender{opacity:.8}
