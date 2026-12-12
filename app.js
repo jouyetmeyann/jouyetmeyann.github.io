@@ -1544,13 +1544,14 @@ function poolCard(p, unassigned) {
       const sc = C.scoreOf(m.s, m.forfeit, C.rulesOf(cur(), "pool"));
       const wa = sc && sc.winner === "A", wb = sc && sc.winner === "B";
       const st = matchState(m);
-      return `<div class="pm ${st}">
+      return `<div class="pm ${st}${orgaE4() ? " orga-e4" : ""}">
         <div class="pm-top"><span class="st">${st === "live" ? `<span class="pulse"></span>` : ""} ${stateLabel(st)}</span>
         <span class="muted">Match ${i + 1}${m.time ? " · " + esc(m.time) : ""}${m.ref ? " · arb. " + L(m.ref) : ""}${m.forfeit ? ` · <b class="warn">forfait ${m.forfeit === "A" ? L(m.a) : L(m.b)}</b>` : ""}</span>
+        ${orgaE4() ? courtBadge(m.court || "", "") : ""}
         ${readOnly ? "" : `${sc ? "" : `<button class="b sm ${m.live ? "armed" : "sec"}" data-act="pm-live" data-id="${m.id}">${m.live ? "Arrêter le direct" : "En cours"}</button>`}`}</div>
-        <div class="pm-body"><span class="tn ${wa ? "w" : ""}"><b>${L(m.a)}</b> ${esc(C.shortName(cur(), m.a))}</span>
+        <div class="pm-body"><span class="tn ${wa ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.a, L(m.a), false) : `<b>${L(m.a)}</b> ${esc(C.shortName(cur(), m.a))}`}</span>
           <span class="sets">${readOnly ? `<b class="score-read">${sc ? (m.forfeit ? "forfait" : esc(C.fmtSets(m.s).replace(/-/g, "–"))) : "–"}</b>` : setInputs("pm", m.id, m.s, C.rulesOf(cur(), "pool"), !!m.forfeit)}</span>
-          <span class="tn r ${wb ? "w" : ""}">${esc(C.shortName(cur(), m.b))} <b>${L(m.b)}</b></span></div>
+          <span class="tn r ${wb ? "w" : ""}">${orgaE4() ? orgaTeamHTML(cur(), m.b, L(m.b), true) : `${esc(C.shortName(cur(), m.b))} <b>${L(m.b)}</b>`}</span></div>
         ${readOnly ? "" : `<details class="pm-more" data-keep-open="pm-${m.id}" ${m.forfeit ? "open" : ""}><summary>Heure, forfait, supprimer</summary><div class="pm-more-in">
           <label class="f">Heure<input class="time" data-ch="pm-time" data-id="${m.id}" value="${esc(m.time || "")}" placeholder="ex. 11:30" aria-label="Heure"></label>
           <label class="f">Forfait<select class="ff" data-ch="pm-ff" data-id="${m.id}" aria-label="Forfait"><option value="">Pas de forfait</option><option value="A" ${m.forfeit === "A" ? "selected" : ""}>Forfait ${L(m.a)}</option><option value="B" ${m.forfeit === "B" ? "selected" : ""}>Forfait ${L(m.b)}</option></select></label>
@@ -1864,7 +1865,7 @@ function tabE4Bracket() {
       else sc = (r.s || []).filter((z) => z && z[0] !== "" && z[1] !== "").map((z) => z[isA ? 0 : 1]).join(" ");
     }
     const nm = id
-      ? `<span class="e4-tn">${esc(C.callName(view, id))}<small>${esc(E4B.slotLabel(x))}</small></span>`
+      ? (orgaE4() ? `<span class="e4-tn">${orgaTeamHTML(view, id, "", false)}<small>${esc(E4B.slotLabel(x))}</small></span>` : `<span class="e4-tn">${esc(C.callName(view, id))}<small>${esc(E4B.slotLabel(x))}</small></span>`)
       : `<span class="e4-tn"><span class="e4-slot ${x.k}">${esc(E4B.slotLabel(x))}</span></span>`;
     return `<div class="e4-side ${win ? "w" : ""} ${lose ? "lo" : ""}">${nm}<span class="e4-sc">${esc(sc)}</span></div>`;
   };
@@ -1880,7 +1881,8 @@ function tabE4Bracket() {
     const click = !readOnly && r.a && r.b;
     const attrs = click ? `data-act="e4m" data-v="${m.n}" role="button" tabindex="0"` : "";
     const chip = stText ? `<span class="st ${stState}">${esc(stText + court)}</span>` : "";
-    return `<div class="e4-match ${cls} ${r.live ? "live" : ""} ${r.status === "done" ? "done" : ""} ${click ? "btn" : ""}" ${attrs}><div class="mh"><span class="mid">${esc(badge)}</span>${esc(extra)}${chip}</div>
+    const cbadge = orgaE4() && r.status !== "done" ? courtBadge(r.court || "", "") : "";
+    return `<div class="e4-match ${cls} ${r.live ? "live" : ""} ${r.status === "done" ? "done" : ""} ${click ? "btn" : ""}" ${attrs}><div class="mh"><span class="mid">${esc(badge)}</span>${esc(extra)}${chip}</div>${cbadge ? `<div class="e4-cbadge">${cbadge}</div>` : ""}
       <div class="vs">${sideRow(m.a, r.a, r, true)}${sideRow(m.b, r.b, r, false)}</div></div>`;
   };
   const rows = groups.map((g) => `<div class="e4-row">
@@ -1954,6 +1956,42 @@ function e4RankingTab(fr, pools) {
   const grid = pools.map((p) => `<div><h3>Poule ${esc(p.name)}</h3>${rankTable(C.rankPool(view, p.id), { q: 0 })}</div>`).join("");
   const poolBlock = pools.length ? `<div class="card wide"><h2>Classements des poules</h2><div class="pools-grid">${grid}</div></div>` : "";
   return `<div class="cols2">${podium}${poolBlock}</div>`;
+}
+
+
+// Espace organisateur, étape 4 : les deux prénoms de chaque équipe en avant, nom complet en plus petit.
+function orgaE4() { return !readOnly && !!doc && E4B.isE4(doc); }
+function teamFullName(view, id) {
+  const t = view && view.teams && id ? view.teams[id] : null;
+  return t && t.name ? String(t.name) : C.teamName(view, id);
+}
+function teamFirstNames(view, id) {
+  if (!id) return "";
+  if (id === C.BYE) return "exempt";
+  const full = teamFullName(view, id);
+  const parts = String(full || "").split("/").map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts.map((p) => p.split(/\s+/)[0]).join(" & ");
+  return full || C.callName(view, id);
+}
+function teamPlayers(view, id) {
+  const full = teamFullName(view, id);
+  const parts = String(full || "").split("/").map((s) => s.trim()).filter(Boolean);
+  return parts.length ? parts : [full || ""];
+}
+function orgaTeamHTML(view, id, letter, right) {
+  // Un joueur par ligne, prénom et nom exacts du document.
+  const L = letter ? `<b class="orga-letter">${esc(letter)}</b>` : "";
+  const lines = teamPlayers(view, id).map((p) => `<span class="orga-player">${esc(p)}</span>`).join("");
+  return `<span class="orga-names stacked">${L}<span class="orga-players">${lines}</span></span>`;
+}
+function courtBadge(court, planned) {
+  if (court) return `<span class="court-badge">Terrain ${esc(court)}</span>`;
+  if (planned) return `<span class="court-badge planned">Prévu terrain ${esc(planned)}</span>`;
+  return `<span class="court-badge none">Terrain à attribuer</span>`;
+}
+function plannedCourtOf(view, div, phase, id) {
+  if (phase !== "bracket") return "";
+  try { const s = Conducteur.suggestCourts(doc, { phase: "bracket", div, id, court: "" }); return s.length ? s[0].court : ""; } catch (e) { return ""; }
 }
 
 function closeSheet() { $sheet.classList.add("hidden"); $sheet.setAttribute("aria-hidden", "true"); $sheet.innerHTML = ""; }
@@ -2813,6 +2851,7 @@ function renderCdAlert() {
   const go = next ? `<button class="b" data-act="cd-launch" data-key="${esc(next.key)}" data-court="${esc(a.court)}">Lancer ${esc(next.label)} sur le terrain ${esc(a.court)}</button>` : "";
   return `<div class="cd-alert" role="alertdialog"><div class="cd-alert-in">
     <p><b>${esc(a.text)}</b></p>
+    ${orgaE4() && a.next ? `<p class="cd-alert-names">${orgaTeamHTML(cur(doc, a.next.div), a.next.a, "", false)}<span class="cd-call-x"> contre </span>${orgaTeamHTML(cur(doc, a.next.div), a.next.b, "", false)} ${courtBadge(a.court, "")}</p>` : ""}
     ${a.blockedReason && a.strict && a.next && a.next.key !== a.strict.key ? `<p class="muted small">${esc(a.strict.label)} est bloqué : ${esc(a.blockedReason)} Le prochain lançable est proposé ci-dessus.</p>` : ""}
     <div class="row mt">${go}<button class="b sec" data-act="cd-alert-dismiss">OK</button></div>
   </div></div>`;
@@ -2831,7 +2870,8 @@ function callPanel(item, { kicker, court, live } = {}) {
   const eta = etaText(est);
   return `<div class="cd-call ${live ? "is-live" : ""}">
     <p class="cd-call-k">${esc(kicker || (live ? "En cours" : "À l'annonce"))}${terr ? ` · Terrain ${esc(String(terr))}` : ""}${eta ? ` · <span class="eta">${esc(eta)}</span>` : ""} · ${esc(item.label || "")} · ${item.div === "F" ? "Féminin" : "Masculin"}</p>
-    <p class="cd-call-vs"><span>${esc(a)}</span><span class="cd-call-x">contre</span><span>${esc(b)}</span></p>
+    <p class="cd-call-vs">${orgaE4() ? orgaTeamHTML(view, item.a, "", false) : `<span>${esc(a)}</span>`}<span class="cd-call-x">contre</span>${orgaE4() ? orgaTeamHTML(view, item.b, "", false) : `<span>${esc(b)}</span>`}</p>
+    ${orgaE4() ? `<p class="cd-call-court">${courtBadge(terr, "")}</p>` : ""}
     ${ref ? `<p class="cd-call-ref">Arbitrage : ${esc(ref)}</p>` : ""}
   </div>`;
 }
@@ -2863,7 +2903,7 @@ function tabConducteur() {
     }
     const it = c.item;
     return `<article class="cd-court live ${c.optional ? "optional" : ""}" id="cd-court-${esc(c.court)}"><h3>Terrain ${esc(c.court)} <span class="muted">${c.optional ? "optionnel · " : ""}${g}</span></h3>
-      <p><span class="pulse"></span> <b>En cours</b> : ${esc(Conducteur.describeItem(doc, it))}</p>
+      <p><span class="pulse"></span> <b>En cours</b> : ${orgaE4() && it && it.a ? `${esc(it.label || "")} (${it.div === "F" ? "F" : "H"}) : ${orgaTeamHTML(cur(doc, it.div), it.a, "", false)} contre ${orgaTeamHTML(cur(doc, it.div), it.b, "", false)}` : esc(Conducteur.describeItem(doc, it))}</p>
       <div class="row mt"><button class="b" data-act="cd-finish" data-court="${esc(c.court)}">Terminé</button></div>
     </article>`;
   }).join("");
@@ -2882,7 +2922,7 @@ function tabConducteur() {
     const first = i === 0;
     return `<li class="${blocked ? "blocked" : "ok"} ${first ? "next" : ""}">
       <div><b>${esc(it.label)}</b> <span class="muted">${it.div === "F" ? "F" : "H"}</span><br>
-      <span class="small">${esc(Conducteur.describeItem(doc, it))}${it.court ? " · Terrain " + esc(it.court) : ""}${(() => { const est = Estime.estimateForItem(estMap, it); const lab = etaText(est); return lab ? ` · <span class="eta">${esc(lab)}</span>` : ""; })()}</span>
+      <span class="small">${orgaE4() ? `<span class="orga-q">${orgaTeamHTML(cur(doc, it.div), it.a, "", false)}<span class="cd-call-x"> contre </span>${orgaTeamHTML(cur(doc, it.div), it.b, "", false)}</span>${courtBadge(it.court || "", "")}` : `${esc(Conducteur.describeItem(doc, it))}${it.court ? " · Terrain " + esc(it.court) : ""}`}${(() => { const est = Estime.estimateForItem(estMap, it); const lab = etaText(est); return lab ? ` · <span class="eta">${esc(lab)}</span>` : ""; })()}</span>
       ${blocked ? `<br><span class="warn small">${esc(blocked)}</span>` : ""}</div>
       ${blocked ? "" : `<button class="b sm" data-act="cd-launch" data-key="${esc(it.key)}">${first ? "Lancer" : "Lancer (option)"}</button>`}
     </li>`;
